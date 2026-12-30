@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import type { FindResult } from '../../domain/api';
 import { isType, TYPES, typeDef, type ComponentType } from '../../domain/catalog';
 import { compareByValue, compareText, describe, isLow, isWebUrl, listSpecs, type Component } from '../../domain/component';
 import { plural } from '../../domain/text';
@@ -8,7 +9,7 @@ import { usePanels } from '../panels';
 import { Part } from '../Part';
 import { Quantity } from '../parts';
 import { Start } from '../Start';
-import { useStock } from '../store';
+import { useApi, useStock } from '../store';
 
 type SortKey = 'tipo' | 'referencia' | 'valores' | 'encapsulamento' | 'quantidade';
 const PAGE = 200;
@@ -81,6 +82,7 @@ export function Inventory() {
     }, { replace: true });
 
   const urlQuery = params.get('q') ?? '';
+  const also = useApi<FindResult>(`/api/find?q=${encodeURIComponent(urlQuery)}`).data;
   useEffect(() => {
     // O endereço mudou por fora (botão voltar ou um link), e não pela digitação.
     if (urlQuery !== written.current) {
@@ -223,6 +225,8 @@ export function Inventory() {
             <div className="results" role="status">
               <span>{found.approximate ? 'Nada exato. Parecidos: ' : ''}{plural(shown.length, 'resultado', 'resultados')}</span>
               {filtering && <button type="button" className="link" onClick={clear}>Limpar busca e filtros</button>}
+              {also && also.projects.length > 0 && <Link to={`/projetos?q=${encodeURIComponent(urlQuery)}`}>{plural(also.projects.length, 'projeto', 'projetos')}</Link>}
+              {also && also.datasheets.length > 0 && <Link to={`/datasheets?q=${encodeURIComponent(urlQuery)}`}>{plural(also.datasheets.length, 'datasheet', 'datasheets')}</Link>}
               {found.warnings.map((w) => <span key={w} className="warn-text">{w}</span>)}
             </div>
             {!table && (

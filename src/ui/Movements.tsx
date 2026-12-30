@@ -19,7 +19,9 @@ export function Movements({ component, limit }: { component?: string; limit: num
             <span className={`mono diff ${diff < 0 ? 'out' : 'in'}`}>{diff > 0 ? `+${diff}` : `−${-diff}`}</span>
             <span className="what">
               {!component && (exists ? <Link to={`/estoque/${m.componentId}`}>{m.label}</Link> : <span>{m.label}</span>)}
-              <span className="muted">{m.reason}, de {m.before} para {m.after}</span>
+              <span className="muted">
+                {m.reason}{m.project !== null && <> de {m.projectId ? <Link to={`/projetos/${m.projectId}`}>{m.project}</Link> : m.project}</>}, de {m.before} para {m.after}
+              </span>
             </span>
             <time className="muted" dateTime={m.at}>{formatDate(m.at)}</time>
           </li>

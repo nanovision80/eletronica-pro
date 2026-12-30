@@ -1,16 +1,20 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router';
 import { DataPage } from './pages/Data';
+import { Datasheets } from './pages/Datasheets';
 import { Detail } from './pages/Detail';
 import { Home } from './pages/Home';
 import { Inventory } from './pages/Inventory';
+import { ProjectPage, Projects } from './pages/Projects';
 import { PanelProvider, usePanels } from './panels';
 import { StockProvider, useStock } from './store';
 
 const TheoryIndex = lazy(() => import('./pages/Theory').then((m) => ({ default: m.TheoryIndex })));
 const TheoryArticle = lazy(() => import('./pages/Theory').then((m) => ({ default: m.TheoryArticle })));
 
-const MENU: [string, string][] = [['/', 'Início'], ['/estoque', 'Estoque'], ['/teoria', 'Teoria'], ['/dados', 'Dados']];
+const MENU: [string, string][] = [
+  ['/', 'Início'], ['/estoque', 'Estoque'], ['/projetos', 'Projetos'], ['/datasheets', 'Datasheets'], ['/teoria', 'Teoria'], ['/dados', 'Dados'],
+];
 
 function Shell() {
   const stock = useStock();
@@ -29,6 +33,9 @@ function Shell() {
             <Route path="/" element={<Home />} />
             <Route path="/estoque" element={<Inventory />} />
             <Route path="/estoque/:id" element={<Detail />} />
+            <Route path="/projetos" element={<Projects />} />
+            <Route path="/projetos/:id" element={<ProjectPage />} />
+            <Route path="/datasheets" element={<Datasheets />} />
             <Route path="/teoria" element={<TheoryIndex />} />
             <Route path="/teoria/:tipo" element={<TheoryArticle />} />
             <Route path="/dados" element={<DataPage />} />

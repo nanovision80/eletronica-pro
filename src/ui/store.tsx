@@ -14,14 +14,21 @@ function useStockState() {
   /** Cliques em + e − ainda não confirmados pelo servidor. */
   const [pending, setPending] = useState<Record<string, number>>({});
   const etag = useRef('');
+  /** Revisão que está na tela. */
+  const shownRev = useRef(0);
   const timers = useRef(new Map<string, { delta: number; timer: number }>());
 
   const refresh = useCallback(async () => {
+    const revAtStart = shownRev.current;
     try {
       const res = await request('/api/components', { headers: etag.current ? { 'if-none-match': etag.current } : {} });
       setOffline('');
       if (res.status === 304) return;
       const body = (await res.json()) as StockResponse;
+      // Descarta a resposta que ficou para trás enquanto outra, mais nova, chegava. Sem outra no meio,
+      // revisão menor é troca de verdade da pasta de dados, e vale.
+      if (shownRev.current !== revAtStart && body.rev < shownRev.current) return;
+      shownRev.current = body.rev;
       etag.current = res.headers.get('etag') ?? '';
       setData(body);
     } catch (e) {
@@ -73,8 +80,9 @@ function useStockState() {
       } catch (e) {
         setError((e as Error).message);
       }
-      // Valor confirmado e clique pendente mudam juntos, para o número não piscar.
-      if (saved) setData((d) => d && { ...d, items: d.items.map((c) => (c.id === id ? saved : c)) });
+      // Valor confirmado e clique pendente mudam juntos, para o número não piscar. Se uma consulta já trouxe
+      // versão mais nova, com a mudança de outro aparelho, ela fica: o etag já é o dela, e nada a traria de novo.
+      if (saved) setData((d) => d && { ...d, items: d.items.map((c) => (c.id === id && saved.version > c.version ? saved : c)) });
       setPending(({ [id]: old = 0, ...rest }) => (old === entry.delta ? rest : { ...rest, [id]: old - entry.delta }));
       await refresh();
       return saved;
@@ -106,6 +114,8 @@ function useStockState() {
     clearError: () => setError(''),
     flush,
     refresh,
+    /** Executa uma gravação qualquer, mostra o erro, se houver, e atualiza a tela. */
+    task: run,
     commit: (rows: Row[], reason: 'cadastro' | 'importação') =>
       run(() =>
         send('POST', '/api/components/commit', {

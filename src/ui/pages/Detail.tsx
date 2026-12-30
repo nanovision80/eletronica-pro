@@ -1,8 +1,10 @@
 import { useEffect, useState, type ComponentType as View } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import type { Datasheet, ProjectSummary } from '../../domain/api';
 import { typeDef } from '../../domain/catalog';
 import { describe, isLow, isWebUrl, listSpecs, type Component } from '../../domain/component';
 import { BRIEFS } from '../../domain/theory';
+import { SearchSites } from '../DatasheetForm';
 import { drawingFor } from '../drawings';
 import { formOf, hasModel, type Form } from '../form';
 import { Marking } from '../MarkingView';
@@ -10,8 +12,8 @@ import { markingOf } from '../marks';
 import { Movements } from '../Movements';
 import { usePanels } from '../panels';
 import { Part } from '../Part';
-import { formatDate, Quantity } from '../parts';
-import { useStock } from '../store';
+import { fileSize, formatDate, Quantity } from '../parts';
+import { useApi, useStock } from '../store';
 import { Formulas, rich } from '../theory/markup';
 
 type Model = View<{ form: Form; label: string; onFail: () => void }>;
@@ -34,6 +36,46 @@ function Picture({ item }: { item: Component }) {
       <div className="stage3d">{Model3D ? <Model3D form={form} label={describe(item)} onFail={() => setFailed(true)} /> : <Part item={item} />}</div>
       <figcaption>{item.package ? 'Ilustração genérica em 3D. Arraste para girar.' : 'Ilustração típica em 3D: o encapsulamento não está cadastrado. Arraste para girar.'}</figcaption>
     </figure>
+  );
+}
+
+/** PDFs ligados à peça, link cadastrado e busca em outros sites. */
+function Sheets({ item: c }: { item: Component }) {
+  const panels = usePanels();
+  const { data, error } = useApi<Datasheet[]>('/api/datasheets');
+  const own = data?.filter((d) => d.components.includes(c.id)) ?? [];
+  return (
+    <section className="card">
+      <h2>Datasheets</h2>
+      {error && <p className="bad-text">{error}</p>}
+      {own.length > 0 && (
+        <ul className="list">
+          {own.map((d) => (
+            <li key={d.id}>
+              {d.missing ? <span>{d.title} <span className="warn-text">(PDF ausente)</span></span> : <a href={`/api/datasheets/${d.id}/file`} target="_blank" rel="noopener">{d.title}</a>}
+              <span className="muted nowrap">{fileSize(d.size)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {isWebUrl(c.datasheetUrl) && <a href={c.datasheetUrl} target="_blank" rel="noopener noreferrer">Abrir o link cadastrado</a>}
+      {data && !own.length && !c.datasheetUrl && <p className="muted">Nenhum PDF ligado a esta peça.</p>}
+      {c.reference && <SearchSites query={c.reference} />}
+      <button type="button" onClick={() => panels.open({ kind: 'datasheet', draft: { title: '', reference: c.reference, components: [c.id] } })}>Enviar PDF</button>
+    </section>
+  );
+}
+
+function UsedBy({ id }: { id: string }) {
+  const projects = useApi<ProjectSummary[]>('/api/projects').data?.filter((p) => p.uses.includes(id)) ?? [];
+  if (!projects.length) return null;
+  return (
+    <section className="card">
+      <h2>Projetos que usam esta peça</h2>
+      <ul className="list">
+        {projects.map((p) => <li key={p.id}><Link to={`/projetos/${p.id}`}>{p.title}</Link><span className="muted">{p.ready ? 'pronto para montar' : p.status}</span></li>)}
+      </ul>
+    </section>
   );
 }
 
@@ -83,7 +125,6 @@ export function Detail() {
             {c.quantity === 0 ? <span className="badge bad">esgotado</span> : isLow(c, lowLimit) && <span className="badge warn">acabando</span>}
           </div>
           <dl>{rows.map(([k, v], i) => <div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-          {isWebUrl(c.datasheetUrl) && <a href={c.datasheetUrl} target="_blank" rel="noopener noreferrer">Abrir datasheet</a>}
           {c.notes && <p className="note">{c.notes}</p>}
         </section>
         <div className="stack loose">
@@ -101,6 +142,8 @@ export function Detail() {
               <Link className="button" to={`/teoria/${c.type}`}>Ver teoria e simulação</Link>
             </section>
           )}
+          <Sheets item={c} />
+          <UsedBy id={c.id} />
           <section className="card">
             <h2>Histórico</h2>
             <Movements component={c.id} limit={100} />

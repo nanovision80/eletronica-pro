@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { BackupInfo } from '../../domain/api';
+import type { BackupInfo, ProjectSummary } from '../../domain/api';
 import { TYPES } from '../../domain/catalog';
 import { describe, isLow } from '../../domain/component';
 import { plural } from '../../domain/text';
@@ -28,6 +28,8 @@ export function Home() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const backup = useApi<BackupInfo>('/api/backup').data;
+  const projects = useApi<ProjectSummary[]>('/api/projects').data;
+  const ready = projects?.filter((p) => p.ready) ?? [];
 
   const s = useMemo(() => {
     const low = items.filter((c) => isLow(c, lowLimit)).sort((a, b) => a.quantity - b.quantity);
@@ -54,7 +56,7 @@ export function Home() {
         </div>
       </div>
       <form className="searchbar still" role="search" onSubmit={search}>
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar: 4k7, NE555, capacitor 25v" aria-label="Buscar no estoque" autoComplete="off" />
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar em componentes, projetos e datasheets" aria-label="Buscar em componentes, projetos e datasheets" autoComplete="off" />
         <button type="submit" className="primary">Buscar</button>
       </form>
 
@@ -90,20 +92,33 @@ export function Home() {
 
       {items.length > 0 && (
         <div className="panels">
-          <section className="card">
-            <h2>Acabando</h2>
-            {s.low.length ? (
-              <ul className="list">
-                {s.low.slice(0, 8).map((c) => (
-                  <li key={c.id}>
-                    <Link to={`/estoque/${c.id}`}>{describe(c)}</Link>
-                    <span className="mono">{c.quantity} un.</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="muted">Nenhuma peça no limite de aviso.</p>}
-            {s.low.length > 8 && <Link to="/estoque?disp=acabando">Ver todas ({s.low.length})</Link>}
-          </section>
+          <div className="stack loose">
+            <section className="card">
+              <h2>Acabando</h2>
+              {s.low.length ? (
+                <ul className="list">
+                  {s.low.slice(0, 8).map((c) => (
+                    <li key={c.id}>
+                      <Link to={`/estoque/${c.id}`}>{describe(c)}</Link>
+                      <span className="mono">{c.quantity} un.</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="muted">Nenhuma peça no limite de aviso.</p>}
+              {s.low.length > 8 && <Link to="/estoque?disp=acabando">Ver todas ({s.low.length})</Link>}
+            </section>
+            <section className="card">
+              <h2>Prontos para montar</h2>
+              {ready.length ? (
+                <ul className="list">
+                  {ready.slice(0, 8).map((p) => (
+                    <li key={p.id}><Link to={`/projetos/${p.id}`}>{p.title}</Link><span className="muted">{p.status}</span></li>
+                  ))}
+                </ul>
+              ) : <p className="muted">{projects?.length ? 'Nenhum projeto com todas as peças no estoque.' : 'Importe um projeto em .md para comparar com o estoque.'}</p>}
+              <Link to={ready.length > 8 ? '/projetos?pronto=1' : '/projetos'}>{ready.length > 8 ? `Ver todos (${ready.length})` : 'Ver projetos'}</Link>
+            </section>
+          </div>
           <section className="card">
             <h2>Últimas movimentações</h2>
             <Movements limit={8} />

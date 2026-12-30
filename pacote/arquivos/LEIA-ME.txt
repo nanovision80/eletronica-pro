@@ -38,10 +38,28 @@ Na versão 1: Backup > Baixar JSON.
 Aqui: Dados > Importar componentes > escolha o arquivo.
 
 
-5. ATUALIZAR
+5. PROJETOS E DATASHEETS
+
+Projetos: importe um arquivo .md com uma seção como esta:
+
+  ## Lista de materiais
+
+  | Qtd | Componente | Observação |
+  |---:|---|---|
+  | 1 | CI NE555P DIP-8 | |
+  | 2 | resistor 10k 1/4W | |
+
+Cada linha é comparada com o estoque. "Montar" mostra o que será descontado
+antes de gravar, e a montagem pode ser desfeita. As imagens da internet
+citadas no projeto são copiadas para este computador.
+
+Datasheets: envie PDFs de até 50 MB e ligue cada um às peças do estoque.
+
+
+6. ATUALIZAR
 
 Feche o programa e substitua os arquivos pelos novos. NÃO apague a pasta
-"dados": é nela que está o estoque.
+"dados": é nela que estão o estoque, os projetos e os PDFs.
 
 A pasta do programa mudou de nome, de "estoque-componentes" para
 "eletronica-pro". Se você já usava o programa, copie o CONTEÚDO da pasta nova
@@ -49,14 +67,21 @@ para dentro da antiga e aceite substituir. Assim o estoque e o início
 automático continuam funcionando.
 
 
-6. SEGURANÇA
+7. SEGURANÇA
 
 Não há senha: quem estiver no seu Wi-Fi pode ver e alterar o estoque.
 Nunca libere a porta deste programa no roteador. Para usar fora de casa,
 use uma VPN, como o Tailscale.
 
 
-7. CONFIGURAR
+8. CONFIGURAR
 
 dados/config.json guarda a porta (3000) e nomes extras aceitos no endereço.
 Reinicie o programa depois de alterar.
+
+Para trocar os sites da busca de datasheets, acrescente "buscas", com {q} no
+lugar da referência. A lista substitui a do programa:
+
+  "buscas": [
+    { "nome": "Octopart", "endereco": "https://octopart.com/search?q={q}" }
+  ]

@@ -27,8 +27,11 @@ export function guard(names: string[]): MiddlewareHandler {
       }
     }
     await next();
-    c.header('Content-Security-Policy',
-      "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+    // PDFs e imagens trazem a própria política, ainda mais restrita.
+    if (!c.res.headers.has('content-security-policy')) {
+      c.header('Content-Security-Policy',
+        "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+    }
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'no-referrer');
     c.header('Cross-Origin-Resource-Policy', 'same-origin');

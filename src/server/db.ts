@@ -35,6 +35,53 @@ const MIGRATIONS = [
      at TEXT NOT NULL
    ) STRICT;
    CREATE INDEX movements_component ON movements (component_id, id);`,
+  // Etapa 3: projetos e datasheets.
+  `CREATE TABLE projects (
+     id TEXT PRIMARY KEY,
+     title TEXT NOT NULL,
+     status TEXT NOT NULL,
+     tags TEXT NOT NULL,
+     markdown TEXT NOT NULL,
+     created_at TEXT NOT NULL,
+     updated_at TEXT NOT NULL,
+     version INTEGER NOT NULL DEFAULT 1,
+     deleted_at TEXT
+   ) STRICT;
+   -- Uma linha por peça escolhida; component_id nulo quer dizer "não controlar".
+   CREATE TABLE project_links (
+     project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+     line TEXT NOT NULL,
+     component_id TEXT REFERENCES components (id) ON DELETE CASCADE,
+     position INTEGER NOT NULL,
+     UNIQUE (project_id, line, component_id)
+   ) STRICT;
+   CREATE INDEX project_links_component ON project_links (component_id);
+   CREATE TABLE builds (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     project_id TEXT NOT NULL,
+     title TEXT NOT NULL,
+     units INTEGER NOT NULL CHECK (units > 0),
+     at TEXT NOT NULL,
+     undone_at TEXT
+   ) STRICT;
+   CREATE INDEX builds_project ON builds (project_id, id);
+   ALTER TABLE movements ADD COLUMN build_id INTEGER;
+   CREATE INDEX movements_build ON movements (build_id) WHERE build_id IS NOT NULL;
+   CREATE TABLE datasheets (
+     id TEXT PRIMARY KEY,
+     title TEXT NOT NULL,
+     reference TEXT NOT NULL,
+     file TEXT NOT NULL UNIQUE,
+     size INTEGER NOT NULL,
+     created_at TEXT NOT NULL,
+     deleted_at TEXT
+   ) STRICT;
+   CREATE TABLE component_datasheets (
+     component_id TEXT NOT NULL REFERENCES components (id) ON DELETE CASCADE,
+     datasheet_id TEXT NOT NULL REFERENCES datasheets (id) ON DELETE CASCADE,
+     PRIMARY KEY (component_id, datasheet_id)
+   ) STRICT;
+   CREATE INDEX component_datasheets_datasheet ON component_datasheets (datasheet_id);`,
 ];
 
 export type Row = Record<string, string | number | null>;

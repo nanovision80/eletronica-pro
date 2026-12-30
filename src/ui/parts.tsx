@@ -34,6 +34,27 @@ export function Dialog({ title, onClose, children, className = '' }: {
   );
 }
 
+/** Botão que abre a escolha de arquivos do aparelho. */
+export function FileButton({ label, accept, onFiles, disabled, multiple, className }: {
+  label: string;
+  accept: string;
+  onFiles: (files: File[]) => void;
+  disabled?: boolean;
+  multiple?: boolean;
+  className?: string;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input ref={input} type="file" hidden accept={accept} multiple={multiple} aria-label={label}
+        onChange={(e) => { const files = [...(e.target.files ?? [])]; if (files.length) onFiles(files); e.target.value = ''; }} />
+      <button type="button" className={className} disabled={disabled} onClick={() => input.current?.click()}>{label}</button>
+    </>
+  );
+}
+
+export const fileSize = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} kB` : `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
+
 export function download(name: string, content: string | Blob, mime = 'application/octet-stream') {
   const url = URL.createObjectURL(typeof content === 'string' ? new Blob([content], { type: `${mime};charset=utf-8` }) : content);
   const a = Object.assign(document.createElement('a'), { href: url, download: name });

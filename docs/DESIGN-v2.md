@@ -1,6 +1,6 @@
 # eletronica-pro: design da aplicação web (v2)
 
-Status: **aprovado**. Etapas 1 (base) e 2 (conhecimento) entregues; etapa 3 pendente.
+Status: **aprovado**. Etapas 1 (base), 2 (conhecimento) e 3 (projetos e datasheets) implementadas.
 
 ## 1. O que muda
 
@@ -71,7 +71,7 @@ No celular, o menu vira uma barra inferior. Cada número do painel leva à lista
 | `components` | Os mesmos campos da v1, com especificações em JSON, mais o limite de estoque baixo |
 | `movements` | Toda mudança de quantidade: antes, depois, motivo, data e montagem de origem |
 | `projects` | Título, situação, etiquetas e o texto `.md` original |
-| `project_links` | Peça do estoque escolhida à mão para uma linha de materiais |
+| `project_links` | Peças do estoque escolhidas à mão para uma linha de materiais, ou a marca "não controlar" |
 | `builds` | Cada montagem, com a quantidade e se foi desfeita |
 | `datasheets`, `component_datasheets` | Título, referência, arquivo e ligação com componentes |
 
@@ -146,7 +146,7 @@ Modelos gerados por código a partir dos dados do item, sem imagens de terceiros
 
 - Envio de PDF pelo PC ou celular, ligado a um ou mais componentes. O mesmo arquivo enviado duas vezes não é duplicado.
 - Pesquisa por referência, título e componente.
-- O botão de busca externa abre uma nova aba com a referência em sites como Octopart, AllDatasheet, Mouser e DigiKey. Os endereços ficam em um arquivo de configuração. **Este ambiente não acessa todos esses sites, então você precisará conferir os links.**
+- O botão de busca externa abre uma nova aba com a referência em sites como Octopart, AllDatasheet, Mouser e DigiKey. Os endereços ficam em um arquivo de configuração. A conferência de cada endereço está na seção 12, etapa 3.
 - Pesquisa no texto dentro dos PDFs fica fora da v2.
 
 ## 9. Teoria
@@ -242,6 +242,46 @@ Escolhas do usuário: começar pela teoria dos 12 tipos e usar 3D só nas peças
   - Regulador: com a proteção térmica atuando, a saída aparece como instável, e não como 5 V. A ligação do capacitor de entrada ao terra foi completada.
   - NE555: a forma de onda é calculada em passos menores, a janela acompanha a frequência, e acima de 8 Hz o LED mostra o brilho médio em vez de piscar.
 - As simulações começam pausadas quando o aparelho pede menos movimento e param fora da tela.
+
+### Definido durante a etapa 3 (versão 2.3)
+
+Escolhas do usuário:
+
+| Tema | Decisão | O que se abre mão |
+|---|---|---|
+| Imagens dos projetos | O servidor guarda uma cópia; o navegador continua sem acessar outros sites | O servidor passa a baixar arquivos externos, e a cópia completa cresce |
+| Busca externa | Octopart, AllDatasheet, Mouser, DigiKey e uma busca geral no Google | Mais links na tela |
+| Vários itens do estoque servem à mesma linha | As unidades são somadas | Uma montagem pode misturar tolerâncias ou encapsulamentos |
+| Importar um título que já existe | Pergunta entre atualizar, que mantém escolhas e montagens, e criar outro | Um clique a mais |
+| Situação | ideia, em andamento e concluído, com troca manual. Outro valor vindo do arquivo é mantido | Montar não muda a situação |
+| Limites | PDF até 50 MB; imagens PNG, JPEG, GIF, WebP e SVG até 10 MB | |
+| Linha sem controle, como fio ou solda | Pode ser marcada "não controlar" e deixa de impedir a montagem | |
+| Exclusão de projeto e datasheet | Tem Desfazer e fica 30 dias no banco, como as peças | |
+| Ordem de uso | Primeiro a peça mais próxima do pedido | |
+| Encapsulamento diferente ou não cadastrado | Pede confirmação | Mais cliques |
+
+Como a comparação se comporta (`src/projects/match.ts`):
+
+- "NE555 aceita NE555P" vale para um sufixo só de letras, colado à referência. "ESP32" e "ESP32-C3" pedem confirmação. Um número cortado no meio é outra peça: LM35 não aceita LM358.
+- Com a referência igual, o que não foi cadastrado não gera dúvida, e um valor diferente pede confirmação em vez de descartar a peça.
+- Em fonte, sensor, módulo e motor, a tensão é a de uso, e não a máxima: precisa caber na faixa ou pede confirmação.
+- Duas linhas não contam a mesma unidade. As linhas com peça escolhida à mão reservam primeiro.
+- Texto que sobra na linha não impede a comparação, mas aparece como "não comparado".
+
+Montagem:
+
+- A tela envia o que mostrou. Se o estoque mudou nesse meio-tempo, o servidor recusa e pede nova conferência.
+- Desfazer soma as unidades de volta, então mudanças feitas depois da montagem permanecem. Uma peça excluída volta só com as unidades devolvidas. Se ela foi apagada de vez, após 30 dias, nada é devolvido.
+- Ao juntar duas peças, as escolhas de projetos e os datasheets passam para a que ficou.
+
+Arquivos:
+
+- PDFs ficam em `dados/datasheets` e imagens em `dados/imagens`, com nome calculado do conteúdo ou do endereço. A cópia diária guarda só o banco; a completa leva tudo.
+- A cópia completa é gravada e lida aos poucos, para caber na memória de um Raspberry, com limite de 4 GB. Restaurar confere cada PDF e não apaga os arquivos atuais, para que a cópia de segurança continue válida.
+- O servidor só baixa imagens da internet: endereços da rede local são recusados no momento da conexão, inclusive após redirecionamento.
+- O `.md` precisa estar em UTF-8. Outra codificação é recusada, porque a exportação não sairia idêntica.
+
+Endereços da busca externa, conferidos em 30/12/2026 com a referência NE555P: Octopart, Mouser e Google responderam. AllDatasheet e DigiKey recusam acesso automático (erro 403) e precisam ser conferidos em um navegador. A lista pode ser trocada em `buscas`, no `config.json`.
 
 ## 13. Critérios de aceite
 

@@ -7,7 +7,7 @@ import type { Database, Row } from './db';
 
 export const DEFAULT_LOW_LIMIT = 5;
 
-const conflict = (message: string) => new HTTPException(409, { message });
+export const conflict = (message: string) => new HTTPException(409, { message });
 
 function toComponent(r: Row): Component {
   return {
@@ -53,13 +53,17 @@ export class Stock {
   }
 
   movements(limit: number, componentId?: string): Movement[] {
-    const where = componentId ? 'WHERE component_id = ?' : '';
+    const where = componentId ? 'WHERE m.component_id = ?' : '';
     return this.db
-      .all(`SELECT id, component_id AS componentId, label, before, after, reason, at FROM movements ${where} ORDER BY id DESC LIMIT ?`, ...(componentId ? [componentId] : []), limit)
+      .all(
+        `SELECT m.id, m.component_id AS componentId, m.label, m.before, m.after, m.reason, m.at, b.title AS project, p.id AS projectId
+         FROM movements m LEFT JOIN builds b ON b.id = m.build_id LEFT JOIN projects p ON p.id = b.project_id AND p.deleted_at IS NULL
+         ${where} ORDER BY m.id DESC LIMIT ?`,
+        ...(componentId ? [componentId] : []), limit)
       .map((r) => ({ ...r }) as unknown as Movement);
   }
 
-  private find(id: string): Component {
+  find(id: string): Component {
     const row = this.db.get('SELECT * FROM components WHERE id = ? AND deleted_at IS NULL', id);
     if (!row) throw new HTTPException(404, { message: 'Este componente não existe mais. Ele pode ter sido excluído em outro aparelho.' });
     return toComponent(row);
@@ -78,10 +82,31 @@ export class Stock {
     this.log(c, before, c.quantity, reason);
   }
 
-  private log(c: Component, before: number, after: number, reason: string): void {
+  private log(c: Component, before: number, after: number, reason: string, build: number | null = null): void {
     if (before === after) return;
-    this.db.run('INSERT INTO movements (component_id, label, before, after, reason, at) VALUES (?, ?, ?, ?, ?, ?)',
-      c.id, describe(c), before, after, reason, new Date().toISOString());
+    this.db.run('INSERT INTO movements (component_id, label, before, after, reason, at, build_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      c.id, describe(c), before, after, reason, new Date().toISOString(), build);
+  }
+
+  /** Tira as peças de uma montagem. Só dentro de uma transação, com as quantidades já conferidas. */
+  take(id: string, amount: number, build: number): void {
+    const c = this.find(id);
+    if (amount > c.quantity) throw conflict('O estoque mudou em outro aparelho. Confira de novo.');
+    this.setQuantity(c, c.quantity - amount, 'montagem', build);
+  }
+
+  /** Devolve as peças de uma montagem. Só dentro de uma transação. */
+  giveBack(id: string, label: string, amount: number, build: number): void {
+    const row = this.db.get('SELECT * FROM components WHERE id = ?', id);
+    if (!row) throw conflict(`Não dá para desfazer: ${label} foi excluído há mais de 30 dias. Nada foi devolvido.`);
+    const c = toComponent(row);
+    // Uma peça excluída volta só com as unidades devolvidas: as outras saíram do estoque na exclusão.
+    this.setQuantity(c, (row.deleted_at === null ? c.quantity : 0) + amount, 'montagem desfeita', build, row.deleted_at === null ? c.quantity : 0);
+  }
+
+  private setQuantity(c: Component, after: number, reason: string, build: number | null = null, before = c.quantity): void {
+    this.db.run('UPDATE components SET quantity = ?, updated_at = ?, version = version + 1, deleted_at = NULL WHERE id = ?', after, new Date().toISOString(), c.id);
+    this.log(c, before, after, reason, build);
   }
 
   /** Grava tudo ou nada. Refaz a conferência com o estoque atual, que pode ter mudado em outro aparelho. */
@@ -118,6 +143,10 @@ export class Stock {
         const [merged] = planCommit([{ id: '', source: '', include: true, draft, action }], others);
         this.write(merged!, target.quantity, 'junção');
         this.remove(current, 'junção');
+        // Datasheets e escolhas de projetos acompanham a peça que ficou.
+        for (const table of ['component_datasheets', 'project_links']) {
+          this.db.run(`UPDATE OR IGNORE ${table} SET component_id = ? WHERE component_id = ?`, merged!.id, id);
+        }
       } else {
         this.write({ ...data, id, createdAt: current.createdAt, updatedAt: new Date().toISOString(), version }, current.quantity, 'edição');
       }
@@ -134,8 +163,7 @@ export class Stock {
       }
       const after = 'set' in change ? change.set : Math.max(0, c.quantity + change.delta);
       if (after !== c.quantity) {
-        this.db.run('UPDATE components SET quantity = ?, updated_at = ?, version = version + 1 WHERE id = ?', after, new Date().toISOString(), id);
-        this.log(c, c.quantity, after, 'set' in change ? 'contagem' : 'ajuste');
+        this.setQuantity(c, after, 'set' in change ? 'contagem' : 'ajuste');
         this.bump();
       }
       return this.find(id);

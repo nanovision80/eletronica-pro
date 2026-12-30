@@ -1,24 +1,12 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { BackupInfo } from '../../domain/api';
 import { toBackup } from '../../io/backup';
 import { toCsv } from '../../io/csv';
 import { rowsFromFile } from '../../io/import';
 import { request, send } from '../api';
 import { usePanels } from '../panels';
-import { download, formatDate, today } from '../parts';
+import { download, FileButton, fileSize, formatDate, today } from '../parts';
 import { useApi, useStock } from '../store';
-
-const size = (n: number) => (n < 1024 * 1024 ? `${Math.ceil(n / 1024)} kB` : `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
-
-function FileButton({ label, accept, onFile, disabled }: { label: string; accept: string; onFile: (f: File) => void; disabled?: boolean }) {
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <>
-      <input ref={input} type="file" hidden accept={accept} aria-label={label} onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />
-      <button type="button" disabled={disabled} onClick={() => input.current?.click()}>{label}</button>
-    </>
-  );
-}
 
 export function DataPage() {
   const stock = useStock();
@@ -59,7 +47,7 @@ export function DataPage() {
       return 'Cópia completa baixada. Guarde em outro disco ou na nuvem.';
     });
   const restore = (label: string, path: string, body?: File) => {
-    if (!window.confirm(`Substituir todo o estoque atual por ${label}? O estado atual fica guardado na lista de cópias.`)) return;
+    if (!window.confirm(`Substituir todo o estoque e os projetos atuais por ${label}? O estado atual fica guardado na lista de cópias.`)) return;
     void task(async () => {
       await request(path, { method: 'POST', ...(body ? { body, headers: { 'content-type': 'application/octet-stream' } } : {}) });
       return `Restaurado: ${label}.`;
@@ -74,21 +62,21 @@ export function DataPage() {
       <div className="panels">
         <section className="card">
           <h2>Cópia completa</h2>
-          <p>Um arquivo ZIP com o estoque, o histórico e as configurações. É o que restaura tudo em outro computador.</p>
+          <p>Um arquivo ZIP com o estoque, o histórico, os projetos, os PDFs e as configurações. É o que restaura tudo em outro computador.</p>
           <p className="muted">{info?.lastDownload ? `Última baixada em ${formatDate(info.lastDownload)}.` : 'Nenhuma baixada ainda.'}</p>
           <div className="row">
             <button type="button" className="primary" disabled={busy} onClick={() => void full()}>Baixar cópia completa</button>
-            <FileButton label="Restaurar de um arquivo" accept=".zip,.db" disabled={busy} onFile={(f) => restore(f.name, '/api/backup/restore', f)} />
+            <FileButton label="Restaurar de um arquivo" accept=".zip,.db" disabled={busy} onFiles={([f]) => restore(f!.name, '/api/backup/restore', f)} />
           </div>
         </section>
         <section className="card">
           <h2>Cópias automáticas</h2>
-          <p>Uma por dia em que houve mudança, até 14. Ficam no mesmo disco do programa.</p>
+          <p>Uma por dia em que houve mudança, até 14. Ficam no mesmo disco do programa e não incluem os PDFs.</p>
           {info && !info.copies.length && <p className="muted">A primeira será feita em até uma hora após a primeira mudança.</p>}
           <ul className="list">
             {info?.copies.map((c) => (
               <li key={c.name}>
-                <span>{formatDate(c.at)} <span className="muted">{size(c.size)}{c.name.startsWith('antes') ? ', antes de uma restauração' : ''}</span></span>
+                <span>{formatDate(c.at)} <span className="muted">{fileSize(c.size)}{c.name.startsWith('antes') ? ', antes de uma restauração' : ''}</span></span>
                 <button type="button" className="link" disabled={busy} aria-label={`Restaurar ${c.name}`} onClick={() => restore(`a cópia de ${formatDate(c.at)}`, `/api/backup/restore?copy=${encodeURIComponent(c.name)}`)}>Restaurar</button>
               </li>
             ))}
@@ -97,7 +85,7 @@ export function DataPage() {
         <section className="card">
           <h2>Importar componentes</h2>
           <p>Aceita o backup JSON da versão 1, um JSON daqui ou um CSV de planilha. Você confere cada item antes de gravar.</p>
-          <FileButton label="Escolher arquivo JSON ou CSV" accept=".json,.csv" onFile={(f) => void importFile(f)} />
+          <FileButton label="Escolher arquivo JSON ou CSV" accept=".json,.csv" onFiles={([f]) => void importFile(f!)} />
           {importError && <p className="bad-text" role="alert">{importError}</p>}
         </section>
         <section className="card">
@@ -108,6 +96,11 @@ export function DataPage() {
             <button type="button" disabled={!items.length} onClick={() => download(`estoque-${today()}.csv`, toCsv(items), 'text/csv')}>CSV</button>
             <button type="button" disabled={!items.length} onClick={() => download(`estoque-${today()}.json`, toBackup(items, stock.catalogId), 'application/json')}>JSON</button>
           </div>
+        </section>
+        <section className="card">
+          <h2>Exportar projetos</h2>
+          <p>Todos os arquivos <code>.md</code>, como foram importados, em um ZIP.</p>
+          <a className="button" href="/api/projects/export" download>Baixar projetos</a>
         </section>
         <section className="card">
           <h2>Aviso de estoque baixo</h2>

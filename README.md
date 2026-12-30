@@ -17,10 +17,11 @@ npm start          # inicia em http://localhost:3000, com dados em dist/dados
 npm run dev        # telas com recarga automática; exige o servidor aberto
 npm test           # regras, busca, servidor, segurança e cópias
 npm run package    # gera o ZIP para uso
-npm run e2e        # testa o ZIP; requer Playwright com Chromium
+npm run e2e        # testa o ZIP, em Linux ou Windows; requer Playwright com Chromium
 ```
 
 - `src/domain`, `search`, `batch`, `io`: regras, sem depender de tela ou servidor.
+- `src/projects`: leitura do projeto em `.md` e comparação com o estoque.
 - `src/server`: API e banco. Só `db.ts` conhece o SQLite.
 - `src/ui`: telas.
 - `src/ui/pecas`: desenhos do [uSini Diagrams](https://github.com/usini/diagrams), sob a licença nessa pasta.

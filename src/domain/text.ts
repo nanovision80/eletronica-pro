@@ -25,3 +25,8 @@ export function uid(): string {
 export function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+/** Nome de arquivo a partir de um título: "Fonte de 5 V" vira "fonte-de-5-v". */
+export function slug(text: string): string {
+  return normalize(text).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+}

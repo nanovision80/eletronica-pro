@@ -5,9 +5,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
+import type { SearchSite } from '../domain/api';
 import { createApp } from './app';
 import { Copies } from './copies';
+import { Datasheets } from './datasheets';
 import { Database } from './db';
+import { Images } from './images';
+import { Projects } from './projects';
+import { readSearches } from './searches';
 import { Stock } from './stock';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -19,7 +24,7 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-function readConfig(): { porta: number; nomes: string[] } {
+function readConfig(): { porta: number; nomes: string[]; buscas: SearchSite[] } {
   const file = path.join(dataDir, 'config.json');
   if (!fs.existsSync(file)) {
     fs.mkdirSync(dataDir, { recursive: true });
@@ -29,7 +34,7 @@ function readConfig(): { porta: number; nomes: string[] } {
     const c = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
     const porta = Number(process.env.ESTOQUE_PORTA ?? c.porta ?? 3000);
     if (!Number.isInteger(porta) || porta < 1 || porta > 65535) throw new Error('a porta deve estar entre 1 e 65535');
-    return { porta, nomes: Array.isArray(c.nomes) ? c.nomes.map(String) : [] };
+    return { porta, nomes: Array.isArray(c.nomes) ? c.nomes.map(String) : [], buscas: readSearches(c.buscas) };
   } catch (e) {
     return fail(`O arquivo ${file} tem um erro: ${(e as Error).message}`);
   }
@@ -49,8 +54,11 @@ try {
   fail(`Não foi possível abrir o banco em ${dataDir}: ${(e as Error).message}`);
 }
 const stock = new Stock(db);
-const copies = new Copies(stock, dataDir);
-const app = createApp({ stock, copies, names: config.nomes, addresses, dataDir });
+const images = new Images(dataDir);
+const projects = new Projects(stock, images);
+const datasheets = new Datasheets(stock, dataDir);
+const copies = new Copies(stock, dataDir, () => [stock, projects, datasheets].forEach((x) => x.purge()));
+const app = createApp({ stock, copies, projects, datasheets, images, searches: config.buscas, names: config.nomes, addresses, dataDir });
 
 app.use('/assets/*', async (c, next) => {
   await next();
@@ -79,6 +87,8 @@ const server = serve({ fetch: app.fetch, port: config.porta }, () => {
   if (wantsBrowser) openBrowser();
   void copy();
 });
+// Restaurar uma cópia com muitos PDFs por Wi-Fi pode passar dos 5 minutos que o Node permite por padrão.
+if ('requestTimeout' in server) server.requestTimeout = 60 * 60 * 1000;
 const timer = setInterval(copy, 60 * 60 * 1000);
 
 /** Quem ocupa a porta é este mesmo programa, já aberto? */
