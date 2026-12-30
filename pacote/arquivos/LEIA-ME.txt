@@ -1,0 +1,62 @@
+ESTOQUE DE COMPONENTES
+
+Guarda seu estoque em um banco de dados neste computador e pode ser usado
+no PC e no celular, pela rede de casa.
+
+
+1. INSTALAR O NODE (uma vez)
+
+Windows: baixe a versão LTS em https://nodejs.org e instale.
+
+Linux ou Raspberry: confira com "node --version". É preciso 22.16 ou mais
+novo; o recomendado é o 24. No Raspberry, use o sistema de 64 bits. Baixe o
+pacote "Linux ARM64" (Raspberry) ou "Linux x64" (PC) em
+https://nodejs.org/en/download e siga as instruções da página.
+
+
+2. INICIAR
+
+Windows: dois cliques em iniciar.cmd. Se o firewall perguntar, permita em
+"redes privadas"; sem isso o celular não acessa.
+
+Linux ou Raspberry: no terminal, nesta pasta: ./iniciar.sh
+
+O endereço para abrir no celular aparece na janela e na tela Dados.
+
+
+3. INICIAR JUNTO COM O COMPUTADOR (opcional)
+
+Windows: dois cliques em iniciar-com-o-windows.cmd. Repita para desfazer.
+
+Linux ou Raspberry: ./iniciar-com-o-linux.sh
+Para desfazer: ./iniciar-com-o-linux.sh remover
+
+
+4. TRAZER O ESTOQUE DA VERSÃO 1
+
+Na versão 1: Backup > Baixar JSON.
+Aqui: Dados > Importar componentes > escolha o arquivo.
+
+
+5. ATUALIZAR
+
+Feche o programa e substitua os arquivos pelos novos. NÃO apague a pasta
+"dados": é nela que está o estoque.
+
+A pasta do programa mudou de nome, de "estoque-componentes" para
+"eletronica-pro". Se você já usava o programa, copie o CONTEÚDO da pasta nova
+para dentro da antiga e aceite substituir. Assim o estoque e o início
+automático continuam funcionando.
+
+
+6. SEGURANÇA
+
+Não há senha: quem estiver no seu Wi-Fi pode ver e alterar o estoque.
+Nunca libere a porta deste programa no roteador. Para usar fora de casa,
+use uma VPN, como o Tailscale.
+
+
+7. CONFIGURAR
+
+dados/config.json guarda a porta (3000) e nomes extras aceitos no endereço.
+Reinicie o programa depois de alterar.

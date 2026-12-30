@@ -1,0 +1,80 @@
+/* Cores do simulador ligadas ao tema do programa. Os nomes em alemão vêm do original (ver LICENSE). */
+.sim {
+  --flaeche: var(--pic); --karte: var(--surface); --rand: var(--line); --text: var(--ink); --gedimmt: var(--muted);
+  --akzent: var(--accent); --akzent2: var(--action); --draht: light-dark(#22323a, #cbd8de); --symbol-fl: var(--surface);
+  --graph-bg: var(--surface); --gitter: var(--line);
+  --elektron: light-dark(#2563eb, #60a5fa); --loch: light-dark(#dc2626, #f87171);
+  --kurve1: light-dark(#0f766e, #2dd4bf); --kurve2: light-dark(#c2410c, #fb923c); --kurve3: light-dark(#7c3aed, #a78bfa);
+  --p-zone: light-dark(#fbdcdc, #3f2125); --n-zone: light-dark(#d5e4fb, #1b3150); --sperr: light-dark(#fff3c4, #40371a);
+  --metall: light-dark(#94a3b8, #64748b); --oxid: light-dark(#fde68a, #7c6a1e); --feld: light-dark(#7c3aed, #a78bfa); --magnet: light-dark(#059669, #34d399);
+}
+.sim .intro { color: var(--muted); max-width: 78ch; }
+.sim-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; width: 100%; align-items: start; }
+.sim-stage { background: var(--pic); border-radius: 8px; overflow-x: auto; }
+.sim-svg { display: block; width: 100%; height: auto; font-family: Barlow, system-ui, sans-serif; }
+.sim-side, .sim-controls { display: grid; gap: 14px; }
+.sim-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; }
+.sim-row.off { opacity: 0.45; }
+.sim-row label { font-weight: 500; }
+.sim-row output { font-family: var(--mono); font-size: 0.93em; }
+.sim-row input[type='range'] { grid-column: 1 / -1; min-height: 28px; padding: 0; border: 0; background: none; accent-color: var(--accent); }
+.sim-row select { grid-column: 1 / -1; }
+.sim-side button[aria-pressed='true'] { background: var(--band) !important; color: #fff; }
+.sim-side .row { gap: 6px; }
+.sim-side .row button { padding: 6px 10px; }
+.sim-side select { width: auto; }
+.sim-side .row select { padding: 7px 4px; }
+.sim .swipe { display: none; font-size: 0.87rem; color: var(--muted); }
+.sim-row select { width: 100%; }
+.sim-values { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sim-value { display: grid; align-content: start; padding: 6px 10px; border-radius: 6px; background: var(--sunken); overflow-wrap: anywhere; }
+.sim-value span { font-size: 0.82rem; color: var(--muted); }
+.sim-value strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.sim-value.alert { background: var(--warn-bg); }
+.sim-value.alert strong { color: var(--warn); }
+
+.sim-svg {
+  .draht { stroke: var(--draht); stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .draht.dick { stroke-width: 4; } .draht.dicker { stroke-width: 7; } .draht.duenn { stroke-width: 1.5; }
+  .symbol { stroke: var(--draht); stroke-width: 2.4; fill: var(--symbol-fl); }
+  .symbol.gefuellt, .pfeilspitze, .knoten { fill: var(--draht); }
+  .beschr { fill: var(--text); font-size: 15px; font-weight: 600; }
+  .klein-beschr { fill: var(--gedimmt); font-size: 13px; }
+  .gross-beschr { fill: var(--text); font-size: 20px; font-weight: 600; }
+  .e { fill: var(--elektron); } .h { fill: var(--loch); }
+  .ion-p { fill: none; stroke: var(--loch); stroke-width: 1.5; }
+  .ion-n { fill: none; stroke: var(--elektron); stroke-width: 1.5; }
+  .flaeche { fill: var(--flaeche); stroke: var(--rand); }
+  .p-zone { fill: var(--p-zone); } .n-zone { fill: var(--n-zone); } .sperr { fill: var(--sperr); }
+  .metall { fill: var(--metall); } .oxid { fill: var(--oxid); }
+  .feldlinie { stroke: var(--feld); stroke-width: 1.6; fill: none; }
+  .magnetlinie { stroke: var(--magnet); stroke-width: 2; fill: none; }
+  .graph-flaeche { fill: var(--graph-bg); }
+  .gitter { stroke: var(--gitter); stroke-width: 1; }
+  .nulllinie { stroke: var(--gedimmt); stroke-width: 1; stroke-dasharray: 3 3; }
+  .kurve { stroke-width: 2.5; stroke-linejoin: round; }
+  .kurve1 { stroke: var(--kurve1); fill: var(--kurve1); } .kurve2 { stroke: var(--kurve2); fill: var(--kurve2); } .kurve3 { stroke: var(--kurve3); fill: var(--kurve3); }
+  polyline.kurve { fill: none; }
+  .legende { font-size: 12.5px; font-weight: 600; stroke: none; }
+  .graph-titel { fill: var(--text); font-size: 13px; font-weight: 600; }
+  .achse { fill: var(--gedimmt); font-size: 12px; }
+  .arbeitspunkt { fill: var(--akzent2); stroke: var(--karte); stroke-width: 2; }
+  .glas { fill: var(--flaeche); stroke: var(--draht); stroke-width: 2; }
+  .funke { fill: #facc15; }
+  text, .fluss, .deko { pointer-events: none; }
+  .treffer { fill: transparent; stroke: none; pointer-events: all; }
+  .treffer-linie { stroke: transparent; stroke-width: 14; fill: none; pointer-events: stroke; }
+  .hat-hilfe { cursor: help; }
+  .hat-hilfe:focus { outline: none; }
+  .hat-hilfe.hilfe-aktiv, .hat-hilfe:focus-visible { filter: drop-shadow(0 0 3px var(--akzent)); }
+}
+#hilfe-tip {
+  position: fixed; z-index: 6; max-width: min(340px, calc(100vw - 16px)); padding: 9px 13px; border-radius: 8px; pointer-events: none; opacity: 0;
+  background: var(--ink); color: var(--bg); font-size: 0.92rem; transition: opacity 0.12s;
+}
+#hilfe-tip.sichtbar { opacity: 1; }
+#hilfe-tip b { display: block; font-weight: 600; }
+
+@media (max-width: 1199px) { .sim-layout { grid-template-columns: minmax(0, 1fr); } }
+/* Em tela estreita o desenho mantém um tamanho legível e desliza para o lado. */
+@media (max-width: 719px) { .sim-svg { width: 640px; } .sim .swipe { display: block; } }
