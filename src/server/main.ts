@@ -41,9 +41,10 @@ function readConfig(): { porta: number; nomes: string[]; buscas: SearchSite[] } 
 }
 
 const config = readConfig();
+/** Endereços para abrir em outro aparelho. Adaptadores virtuais de loopback, como o do Topaz, só respondem neste computador. */
 const addresses = () =>
-  Object.values(os.networkInterfaces())
-    .flatMap((list) => list ?? [])
+  Object.entries(os.networkInterfaces())
+    .flatMap(([name, list]) => (/loopback/i.test(name) ? [] : list ?? []))
     .filter((a) => a.family === 'IPv4' && !a.internal)
     .map((a) => `http://${a.address}:${config.porta}`);
 
