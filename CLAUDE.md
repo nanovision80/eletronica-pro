@@ -2,7 +2,7 @@
 
 Aplicação web de uso pessoal para catalogar componentes eletrônicos. Roda em um PC ou Raspberry na rede de casa, sem login, e é usada no PC e no celular. Também guarda projetos em Markdown, compara a lista de materiais com o estoque e mantém uma biblioteca de datasheets.
 
-- Versão atual: **2.3.0**. As três etapas estão implementadas: base, conhecimento, e projetos e datasheets.
+- Versão atual: **2.4.0**. As três etapas estão implementadas: base, conhecimento, e projetos e datasheets. A 2.4 trouxe o visual das imagens de `mocks/`.
 - Especificação completa, com opções descartadas e motivos: `docs/DESIGN-v2.md`. Leia as seções citadas abaixo antes de mexer na área correspondente.
 - `docs/DESIGN.md` e `v1/` são da versão 1 (arquivo HTML único), mantida só para consulta e para o teste de migração.
 
@@ -19,8 +19,10 @@ Aplicação web de uso pessoal para catalogar componentes eletrônicos. Roda em 
 
 - O trabalho é dividido em etapas, com aprovação dele entre uma e outra.
 - Interface, documentação e mensagens em português do Brasil. Nomes no código em inglês, com comentários em português. Exceção: `src/ui/simulador` mantém os nomes internos em alemão do projeto original.
-- Cards **sem moldura**, com fundo só um tom acima do fundo da janela e cantos levemente arredondados.
-- Cadastro, edição e lote abrem em **janela modal no centro da tela**, nunca na lateral.
+- As imagens de `mocks/` são a **referência de layout**. Decisões e diferenças: `docs/DESIGN-v2.md`, seção 12, "Visual (versão 2.4)".
+- Cards brancos com **moldura fina** e cantos arredondados; uma cor suave por assunto: azul, peças; verde, projetos; lilás, documentação; laranja, atenção.
+- Cadastro e edição de componente abrem em **página inteira**. Lote, exportação, montagem e escolha de peças abrem em **janela no centro da tela**, nunca na lateral.
+- Nada de campo, número ou botão sem função: o que as imagens mostram e o programa não tem fica fora até ser aprovado.
 - 3D só nas peças avulsas. Placas, módulos, sensores, motores e fontes ficam com o desenho.
 - Precisa funcionar com o servidor em Windows e em Linux, inclusive Raspberry.
 
@@ -54,7 +56,8 @@ React 19, React Router 8, TypeScript estrito e Vite no navegador; Hono e o SQLit
 | `src/search`, `src/batch`, `src/io` | Busca, leitura do lote, Markdown, CSV, JSON |
 | `src/projects` | Projeto em `.md`: leitura (`markdown.ts`), comparação com o estoque (`match.ts`) e imagens citadas (`images.ts`) |
 | `src/server` | `app.ts` (rotas), `stock.ts` (regras de gravação), `db.ts`, `copies.ts` (backup), `read.ts` (validação da entrada), `security.ts`, `main.ts`; `projects.ts`, `datasheets.ts`, `images.ts` (cópia de imagens), `searches.ts` (busca externa), `files.ts` e `zip.ts` |
-| `src/ui` | Telas. `store.tsx` guarda o estoque e consulta o servidor a cada 10 s; `panels.tsx` abre as janelas e mostra o aviso com Desfazer |
+| `src/ui` | Telas. `store.tsx` guarda o estoque e consulta o servidor a cada 10 s; `panels.tsx` abre as janelas e mostra o aviso com Desfazer; `Topbar.tsx` tem a busca geral, o sino e o nome; `icons.tsx`, os ícones, a marca e a placa do banner |
+| `src/ui/ComponentForm.tsx` | Formulário da peça, usado em página (`pages/ComponentEdit.tsx`) e na janela do lote |
 | `src/ui/form.ts` | Formato físico da peça. O desenho (`Part.tsx`), o modelo 3D (`three/`) e as marcações em texto (`marks.ts`) partem dele |
 | `src/ui/theory`, `src/ui/simulador` | Artigos, calculadoras e as 18 simulações |
 | `src/ui/pecas` | Desenhos do uSini Diagrams, escolhidos em `drawings.ts` |
@@ -63,7 +66,7 @@ React 19, React Router 8, TypeScript estrito e Vite no navegador; Hono e o SQLit
 ## Regras que não aparecem à primeira vista
 
 - **Banco:** só `db.ts` conhece o SQLite. Nunca altere uma migração publicada; acrescente outra ao fim de `MIGRATIONS`. Já há duas publicadas.
-- **Nome do projeto:** era `estoque-componentes` até os primeiros pacotes da 2.2.0. O nome antigo continua de propósito em três lugares: no campo `app` dos backups em JSON (`src/io/backup.ts`), no serviço do systemd e no atalho de início do Windows. Trocar o primeiro faria o programa recusar backups existentes; trocar os outros deixaria duplicado ou órfão o início automático de quem já o ativou. O título nas telas é "Estoque de componentes".
+- **Nome do projeto:** era `estoque-componentes` até os primeiros pacotes da 2.2.0. O nome antigo continua de propósito em três lugares: no campo `app` dos backups em JSON (`src/io/backup.ts`), no serviço do systemd e no atalho de início do Windows. Trocar o primeiro faria o programa recusar backups existentes; trocar os outros deixaria duplicado ou órfão o início automático de quem já o ativou. O nome nas telas é "EletrônicaPro".
 - **Quantidades:** os botões `+` e `−` enviam a diferença; um número digitado é contagem e é recusado se o valor mudou em outro aparelho. A edição confere `version` e responde 409 em conflito. Toda mudança gera uma linha em `movements`.
 - **Respostas fora de ordem:** em `store.tsx`, uma consulta ou confirmação atrasada não pode substituir dados mais novos. `refresh` compara `rev`, e `flush` compara `version`. Sem isso, a tela pode ficar com o número errado até o estoque mudar de novo.
 - **Segurança:** toda gravação exige o cabeçalho `x-estoque: 1` e a mesma origem (use `request` e `send` de `src/ui/api.ts`).
@@ -76,6 +79,8 @@ React 19, React Router 8, TypeScript estrito e Vite no navegador; Hono e o SQLit
 - **Imagens:** só o servidor baixa, e `images.ts` recusa endereços da rede local na conexão. Não troque por `fetch`, que não permite essa conferência.
 - **Teoria, 3D e texto do projeto** são carregados sob demanda. Mantenha `three`, `simulador`, `marked` e `dompurify` fora do carregamento inicial.
 - **`simulador/`:** edite os arquivos direto; a tradução automática que os gerou não existe mais. As diferenças em relação ao original estão em `docs/DESIGN-v2.md`, seção 12.
+- **Nome do usuário:** fica em `meta`, como o limite de aviso. Não é login nem identifica quem fez cada mudança.
+- **Sair do formulário:** a pergunta usa `useBlocker`, que exige o roteador de dados criado em `App.tsx`. Não troque por `BrowserRouter`.
 - **Cores** vêm das variáveis de `style.css`, com `light-dark()`. O tema segue o aparelho.
 - **Obras de terceiros:** ao incluir ou remover, atualize `pacote/arquivos/LICENCAS.txt`.
 
@@ -100,9 +105,14 @@ React 19, React Router 8, TypeScript estrito e Vite no navegador; Hono e o SQLit
 - Biblioteca de PDFs ligada às peças, com busca nela e em outros sites.
 - Painel com os projetos prontos para montar; busca do painel cobre projetos e datasheets; cópia completa com PDFs e imagens.
 
-**Conferido:** 154 testes de unidade, no Windows 11. As quatro partes do e2e passam, com `iniciar.cmd`. PDF aberto no Edge. Atualização da 2.2.0 para a 2.3.0 com a mesma pasta de dados. Até a 2.2.0, o e2e rodou em Linux.
+**Visual das imagens (2.4):**
+- Menu lateral com ícones, topo com busca geral, sino e nome, painel inicial novo e rodapé.
+- Cadastro e edição em página, com o desenho da peça ao vivo e os últimos cadastrados.
+- Tema escuro, tablet e celular derivados das imagens, que só mostram computador no tema claro.
 
-**Nunca testado:** versão 2.3.0 em Linux e Raspberry, `iniciar-com-o-windows.cmd`, abertura automática do navegador, celular de verdade, Firefox, Safari e início automático após reiniciar o computador.
+**Conferido:** 155 testes de unidade, no Windows 11. As quatro partes do e2e passam, com `iniciar.cmd`. PDF aberto no Edge. Atualização da 2.2.0 para a 2.3.0 com a mesma pasta de dados. Até a 2.2.0, o e2e rodou em Linux.
+
+**Nunca testado:** versões 2.3.0 e 2.4.0 em Linux e Raspberry, `iniciar-com-o-windows.cmd`, abertura automática do navegador, celular de verdade, Firefox, Safari e início automático após reiniciar o computador.
 
 **Limitação conhecida:** no lote, "2 vias" em um conector é tratado como ambíguo.
 
@@ -111,10 +121,11 @@ React 19, React Router 8, TypeScript estrito e Vite no navegador; Hono e o SQLit
 ### Conferir com o usuário
 
 - Links de AllDatasheet e DigiKey: recusam acesso automático e só foram conferidos pelo formato do endereço.
-- Refazer o e2e em Linux: a versão 2.3.0 só foi testada em Windows.
+- Refazer o e2e em Linux: as versões 2.3.0 e 2.4.0 só foram testadas em Windows.
 
 ### Depois
 
+- Recursos das imagens de `mocks/` que ficaram fora da 2.4, cada um dependendo de aprovação: foto de peças e projetos; fabricante, modelo, descrição e tags; cadastro de projeto por formulário, gerando o `.md`; tela Relatórios.
 - Traduzir as cerca de 81 simulações restantes de FrankG65/electronic-components.
 - Sugerir e desenvolver projetos com as peças do estoque, no modelo `.md` da seção 6. O estoque sai em Markdown pela própria aplicação.
 

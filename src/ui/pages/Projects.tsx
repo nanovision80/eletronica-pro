@@ -6,8 +6,9 @@ import { normalize, plural, slug } from '../../domain/text';
 import { projectText, STATUSES } from '../../projects/markdown';
 import type { LineResult, LineStatus } from '../../projects/match';
 import { send } from '../api';
+import { Icon } from '../icons';
 import { usePanels } from '../panels';
-import { download, FileButton, formatDate } from '../parts';
+import { download, FileButton, formatDate, formatDay, PageHead, StatusBadge } from '../parts';
 import { missing } from '../projectDialogs';
 import { useApi, useStock } from '../store';
 
@@ -27,7 +28,7 @@ function Tray({ counts }: { counts: ProjectSummary['counts'] }) {
 
 function ImportButton() {
   const panels = usePanels();
-  return <FileButton label="Importar .md" accept=".md,.markdown,.txt,text/markdown" multiple className="primary" onFiles={(files) => panels.open({ kind: 'projects', files })} />;
+  return <FileButton label="Importar .md" accept=".md,.markdown,.txt,text/markdown" multiple className="primary" onFiles={(files) => panels.open({ kind: 'projects', files })}><Icon name="upload" />Importar .md</FileButton>;
 }
 
 export function Projects() {
@@ -50,13 +51,10 @@ export function Projects() {
 
   return (
     <>
-      <div className="page-head">
-        <h1>Projetos</h1>
-        <div className="actions">
-          {data && data.length > 0 && <a className="button" href="/api/projects/export" download>Exportar todos</a>}
-          <ImportButton />
-        </div>
-      </div>
+      <PageHead icon="folder" title="Projetos" sub="Compare a lista de materiais com o que você tem e desconte as peças ao montar.">
+        {data && data.length > 0 && <a className="button" href="/api/projects/export" download>Exportar todos</a>}
+        <ImportButton />
+      </PageHead>
       {error && <p className="bad-text">{error}</p>}
       {!data && !error && <p className="muted" aria-busy="true">Carregando…</p>}
       {data?.length === 0 && (
@@ -81,10 +79,12 @@ export function Projects() {
           <div className="projects">
             {shown.map((p) => (
               <Link key={p.id} to={`/projetos/${p.id}`} className="card project">
+                <span className="project-top"><span className="thumb"><Icon name="folder" /></span><StatusBadge status={p.status} /></span>
                 <strong>{p.title}</strong>
-                {(p.status || p.difficulty || p.tags.length > 0) && <span className="muted">{[p.status, p.difficulty, ...p.tags].filter(Boolean).join(', ')}</span>}
+                {(p.difficulty || p.tags.length > 0) && <span className="muted">{[p.difficulty, ...p.tags].filter(Boolean).join(', ')}</span>}
                 {p.materials.length > 0 && <Tray counts={p.counts} />}
                 <span>{p.ready ? <span className="ready">Pronto para montar</span> : summaryText(p.counts) || <span className="muted">Sem lista de materiais</span>}</span>
+                <span className="day"><Icon name="calendar" />{formatDay(p.updatedAt)}</span>
               </Link>
             ))}
           </div>
@@ -161,17 +161,14 @@ export function ProjectPage() {
   return (
     <>
       <p className="crumb"><Link to="/projetos">Projetos</Link></p>
-      <div className="page-head">
-        <h1>{p.title}</h1>
-        <div className="actions">
-          <button type="button" onClick={() => void remove()}>Excluir</button>
-          <button type="button" onClick={() => download(`${slug(p.title) || 'projeto'}.md`, p.markdown, 'text/markdown')}>Exportar .md</button>
-          <button type="button" className="primary" disabled={!p.hasMaterials} onClick={() => panels.open({ kind: 'build', project: p })}>Montar</button>
-        </div>
-      </div>
+      <PageHead icon="folder" title={p.title} sub={[p.difficulty, ...p.tags].filter(Boolean).join(', ')}>
+        <button type="button" onClick={() => void remove()}><Icon name="trash" />Excluir</button>
+        <button type="button" onClick={() => download(`${slug(p.title) || 'projeto'}.md`, p.markdown, 'text/markdown')}><Icon name="download" />Exportar .md</button>
+        <button type="button" className="primary" disabled={!p.hasMaterials} onClick={() => panels.open({ kind: 'build', project: p })}>Montar</button>
+      </PageHead>
       <div className="panels wide-left">
         <section className="card">
-          <h2>Lista de materiais</h2>
+          <h2><Icon name="list" />Lista de materiais</h2>
           {p.hasMaterials ? (
             <>
               <p>{p.ready ? <span className="ready">Pronto para montar</span> : summaryText(p.counts)}</p>
@@ -183,7 +180,7 @@ export function ProjectPage() {
         </section>
         <div className="stack loose">
           <section className="card">
-            <h2>Projeto</h2>
+            <h2><Icon name="info" />Informações do projeto</h2>
             <label className="stack">
               <span>Situação</span>
               <select value={p.status} onChange={(e) => void stock.task(() => send('PUT', `/api/projects/${p.id}/status`, { status: e.target.value, version: p.version }))}>
@@ -199,7 +196,7 @@ export function ProjectPage() {
             </dl>
           </section>
           <section className="card">
-            <h2>Montagens</h2>
+            <h2><Icon name="check" />Montagens</h2>
             {p.builds.length ? (
               <ul className="list">
                 {p.builds.map((b) => (
@@ -215,6 +212,7 @@ export function ProjectPage() {
       </div>
       {text && (
         <section className="card text">
+          <h2><Icon name="file" />Documentação do projeto</h2>
           {failed > 0 && (
             <div className="notice warn">
               <p>{plural(failed, 'imagem não foi copiada', 'imagens não foram copiadas')} para cá.</p>

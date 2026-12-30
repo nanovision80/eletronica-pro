@@ -4,8 +4,9 @@ import { toBackup } from '../../io/backup';
 import { toCsv } from '../../io/csv';
 import { rowsFromFile } from '../../io/import';
 import { request, send } from '../api';
+import { Icon } from '../icons';
 import { usePanels } from '../panels';
-import { download, FileButton, fileSize, formatDate, today } from '../parts';
+import { download, FileButton, fileSize, formatDate, PageHead, today } from '../parts';
 import { useApi, useStock } from '../store';
 
 export function DataPage() {
@@ -56,12 +57,22 @@ export function DataPage() {
 
   return (
     <>
-      <h1>Dados</h1>
+      <PageHead icon="gear" title="Configurações" sub="Seu nome, avisos, cópias de segurança, importação e exportação." />
       {error && <p className="bad-text">{error}</p>}
       {status && <div className={`notice ${status.bad ? 'bad' : 'good'}`} role="status"><p>{status.text}</p></div>}
       <div className="panels">
         <section className="card">
-          <h2>Cópia completa</h2>
+          <h2><Icon name="user" />Seu nome</h2>
+          <label className="stack">
+            <span>Aparece na saudação e no topo, em todos os aparelhos</span>
+            <input key={stock.userName} defaultValue={stock.userName} maxLength={40} autoComplete="off" placeholder="Como quer ser chamado"
+              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              onBlur={(e) => { if (e.target.value.trim() !== stock.userName) void stock.setUserName(e.target.value); }} />
+          </label>
+          <p className="muted">Não é um login: qualquer pessoa na sua rede vê e pode mudar. Deixe vazio para não mostrar.</p>
+        </section>
+        <section className="card">
+          <h2><Icon name="download" />Cópia completa</h2>
           <p>Um arquivo ZIP com o estoque, o histórico, os projetos, os PDFs e as configurações. É o que restaura tudo em outro computador.</p>
           <p className="muted">{info?.lastDownload ? `Última baixada em ${formatDate(info.lastDownload)}.` : 'Nenhuma baixada ainda.'}</p>
           <div className="row">
@@ -70,7 +81,7 @@ export function DataPage() {
           </div>
         </section>
         <section className="card">
-          <h2>Cópias automáticas</h2>
+          <h2><Icon name="clock" />Cópias automáticas</h2>
           <p>Uma por dia em que houve mudança, até 14. Ficam no mesmo disco do programa e não incluem os PDFs.</p>
           {info && !info.copies.length && <p className="muted">A primeira será feita em até uma hora após a primeira mudança.</p>}
           <ul className="list">
@@ -83,13 +94,13 @@ export function DataPage() {
           </ul>
         </section>
         <section className="card">
-          <h2>Importar componentes</h2>
+          <h2><Icon name="upload" />Importar componentes</h2>
           <p>Aceita o backup JSON da versão 1, um JSON daqui ou um CSV de planilha. Você confere cada item antes de gravar.</p>
           <FileButton label="Escolher arquivo JSON ou CSV" accept=".json,.csv" onFiles={([f]) => void importFile(f!)} />
           {importError && <p className="bad-text" role="alert">{importError}</p>}
         </section>
         <section className="card">
-          <h2>Exportar componentes</h2>
+          <h2><Icon name="chip" />Exportar componentes</h2>
           <p>Só a lista de peças, sem o histórico. O Markdown serve para o Claude Code e o CSV, para planilhas.</p>
           <div className="row">
             <button type="button" disabled={!items.length} onClick={() => panels.open({ kind: 'markdown' })}>Markdown</button>
@@ -98,12 +109,12 @@ export function DataPage() {
           </div>
         </section>
         <section className="card">
-          <h2>Exportar projetos</h2>
+          <h2><Icon name="folder" />Exportar projetos</h2>
           <p>Todos os arquivos <code>.md</code>, como foram importados, em um ZIP.</p>
           <a className="button" href="/api/projects/export" download>Baixar projetos</a>
         </section>
         <section className="card">
-          <h2>Aviso de estoque baixo</h2>
+          <h2><Icon name="alert" />Aviso de estoque baixo</h2>
           <label className="stack">
             <span>Avisar quando restarem estas unidades ou menos</span>
             <input key={stock.lowLimit} className="mono short" inputMode="numeric" defaultValue={stock.lowLimit}
@@ -117,7 +128,7 @@ export function DataPage() {
           <p className="muted">Cada peça pode ter o próprio limite, na tela de edição.</p>
         </section>
         <section className="card">
-          <h2>Acesso pelo celular</h2>
+          <h2><Icon name="phone" />Acesso pelo celular</h2>
           {info?.addresses.length ? (
             <>
               <p>No mesmo Wi-Fi, abra no celular:</p>

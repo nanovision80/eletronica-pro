@@ -19,6 +19,8 @@ export interface StockResponse {
   catalogId: string;
   rev: number;
   lowLimit: number;
+  /** Nome mostrado na saudação; vazio enquanto não for definido. */
+  userName: string;
   items: Component[];
 }
 

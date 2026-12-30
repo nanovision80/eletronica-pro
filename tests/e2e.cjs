@@ -59,13 +59,14 @@ async function open(browser, url, viewport = { width: 1440, height: 900 }) {
   page.on('request', (r) => /^https?:/.test(r.url()) && (protocol === 'file:' || !r.url().startsWith(origin)) && problems.push('rede: ' + r.url()));
   page.on('console', (m) => m.type() === 'error' && !page.expected?.test(m.text()) && problems.push(`console: ${m.text()} ${m.location().url} (de ${url})`));
   page.on('pageerror', (e) => problems.push('erro: ' + e.message));
-  page.on('dialog', (d) => d.accept());
+  page.on('dialog', (d) => (page.refuse ? d.dismiss() : d.accept()));
   await page.goto(url);
   return page;
 }
 const btn = (at, name) => at.getByRole('button', { name, exact: true });
 const dialog = (page) => page.getByRole('dialog');
-const field = (page, name) => dialog(page).getByText(name, { exact: true }).locator('xpath=ancestor::label').locator('input, select, textarea');
+const form = (page) => page.locator('form.component-form');
+const field = (page, name) => page.locator('dialog[open], form.component-form').getByText(name, { exact: true }).locator('xpath=ancestor::label').locator('input, select, textarea');
 const rows = (page) => page.locator('.part, tbody tr');
 const expectRows = (page, n, what = '') =>
   page.waitForFunction((k) => document.querySelectorAll('.part, tbody tr').length === k, n, { timeout: 4000 }).catch(async () => {
@@ -92,6 +93,7 @@ async function step(name, fn) {
 const LIST = ['resistor 4k7 1/4W axial 50', 'capacitor eletrolítico 1000uF 25V radial 12', 'CI NE555P DIP-8 20', 'transistor NPN BC547 TO-92 3',
   'LED vermelho 5mm 100', 'módulo ESP32 tensao=3,3-5V x2', 'mosfet n IRFZ44N 55V 49A TO-220 3', 'diodo 1N4007 1000V 1A DO-41 0',
   'CI LM358 função="amplificador operacional" DIP-8 6', 'sensor DHT22 temperatura digital obs="<img src=x onerror=window.xss=1>" 2', 'cristal 32.768kHz 4'];
+const openBatch = (page) => page.getByRole('button', { name: /^Cadastrar em lote/ }).click();
 async function batch(page, lines) {
   await dialog(page).getByRole('textbox').fill(lines.join('\n'));
   await dialog(page).getByRole('button', { name: /^Conferir/ }).click();
@@ -113,7 +115,7 @@ async function migration(browser) {
   const page = await open(browser, s.lan);
   await step('importa o JSON da versão 1 sem perda, pelo IP da rede', async () => {
     assert.equal(await page.evaluate(() => window.isSecureContext), false, 'o teste precisa ocorrer em http:// de rede');
-    await page.getByRole('link', { name: 'Dados', exact: true }).click();
+    await page.getByRole('link', { name: 'Configurações', exact: true }).click();
     const input = page.locator('input[type=file][accept*=csv]');
     await input.setInputFiles({ name: 'ruim.json', mimeType: 'application/json', buffer: Buffer.from('{"app":') });
     await page.getByText('O estoque não foi alterado').waitFor();
@@ -139,7 +141,7 @@ async function migration(browser) {
     const p2 = await open(browser, other.lan + '/dados');
     await p2.locator('input[type=file][accept*=zip]').setInputFiles({ name: 'copia.zip', mimeType: 'application/zip', buffer: fs.readFileSync(zip) });
     await p2.getByText('Restaurado: copia.zip').waitFor();
-    await p2.getByRole('link', { name: 'Estoque', exact: true }).click();
+    await p2.getByRole('link', { name: 'Componentes', exact: true }).click();
     await expectRows(p2, 11, 'restauração');
     await p2.getByRole('link', { name: 'Início' }).click();
     await p2.locator('.moves li').nth(7).waitFor();
@@ -166,22 +168,37 @@ async function inventory(browser) {
   const s = await start('estoque');
   const page = await open(browser, s.local);
   await step('painel vazio e primeiro cadastro', async () => {
-    await btn(page, 'Adicionar componente').click();
-    // A janela fica no centro da tela.
-    const b = await dialog(page).boundingBox();
-    assert.ok(Math.abs(b.x + b.width / 2 - 720) < 2 && Math.abs(b.y + b.height / 2 - 450) < 2, JSON.stringify(b));
-    if (SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: `${SHOTS}/cadastro.png` }); }
+    await page.getByRole('link', { name: 'Cadastrar componente', exact: true }).click();
+    await page.waitForURL(/\/estoque\/novo$/);
     await field(page, 'Tipo').selectOption('resistor');
     await field(page, 'Resistência').fill('472');
     await btn(page, '4,7 kΩ').click();
+    // O desenho acompanha o que foi preenchido: amarelo, violeta, vermelho e ouro.
+    assert.deepEqual(await page.locator('.preview rect').evaluateAll((l) => l.map((e) => e.getAttribute('fill'))), ['#f2c200', '#7b3fa0', '#c8201f', '#c9a227']);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/cadastro.png` });
+    // Sair com algo preenchido pergunta antes; recusar mantém tudo na tela.
+    page.refuse = true;
+    for (const leave of [() => page.locator('.nav').getByRole('link', { name: 'Projetos' }).click(), () => page.evaluate(() => history.back())]) {
+      const [question] = await Promise.all([page.waitForEvent('dialog'), leave()]);
+      assert.equal(question.message(), 'Descartar o que foi preenchido?');
+      await page.waitForURL(/\/estoque\/novo$/);
+    }
+    page.refuse = false;
+    assert.equal(await field(page, 'Resistência').inputValue(), '472');
     await field(page, 'Quantidade').fill('10');
-    await btn(page, 'Salvar').click();
-    await dialog(page).waitFor({ state: 'detached' });
-    await btn(page, 'Cadastrar em lote').click();
+    await btn(page, 'Salvar componente').click();
+    await page.getByRole('heading', { name: 'Bem-vindo!' }).waitFor();
+    await openBatch(page);
     await batch(page, LIST);
+    // A janela fica no centro da tela.
+    await openBatch(page);
+    const b = await dialog(page).boundingBox();
+    assert.ok(Math.abs(b.x + b.width / 2 - 720) < 2 && Math.abs(b.y + b.height / 2 - 450) < 2, JSON.stringify(b));
+    await btn(page, 'Fechar').click();
   });
   await step('números do painel levam à lista filtrada', async () => {
-    assert.deepEqual(await page.locator('.stat').allTextContents(), ['12itens', '212unidades', '5acabando', '1esgotado']);
+    await page.locator('.stat', { hasText: '0documentos' }).waitFor();
+    assert.deepEqual(await page.locator('.stat').allTextContents(), ['12componentes212 unidades', '0projetos', '0documentos', '5peças acabando']);
     await page.locator('.stat', { hasText: 'acabando' }).click();
     await expectRows(page, 5, 'acabando');
     await page.goBack();
@@ -194,7 +211,7 @@ async function inventory(browser) {
   });
   await step('busca do painel, busca na lista e botão voltar', async () => {
     await page.getByRole('link', { name: 'Início' }).click();
-    await page.getByLabel('Buscar em componentes, projetos e datasheets').fill('4k7');
+    await page.getByLabel('Buscar em tudo').fill('4k7');
     await btn(page, 'Buscar').click();
     await expectRows(page, 2, 'busca do painel');
     await page.getByLabel('Buscar componentes').fill('tensao>=50');
@@ -257,31 +274,33 @@ async function inventory(browser) {
   });
   await step('clicar em + e abrir a edição em seguida não gera falso conflito', async () => {
     await page.getByRole('button', { name: /^Aumentar .*LM358/ }).click();
-    await page.getByRole('button', { name: /^Editar .*LM358/ }).click();
+    await page.getByRole('link', { name: /^Editar .*LM358/ }).click();
     assert.equal(await field(page, 'Quantidade').inputValue(), '7');
     await field(page, 'Observações').fill('caixa azul');
-    await btn(page, 'Salvar').click();
-    await dialog(page).waitFor({ state: 'detached' });
+    await btn(page, 'Salvar alterações').click();
+    await form(page).waitFor({ state: 'detached' });
     await page.getByText('caixa azul').waitFor();
   });
-  await step('edição com dados antigos é recusada e avisa dentro da janela', async () => {
+  await step('edição com dados antigos é recusada e avisa junto do formulário', async () => {
     page.expected = /409/;
-    await page.getByRole('button', { name: /^Editar .*BC547/ }).click();
+    await page.getByRole('link', { name: /^Editar .*BC547/ }).click();
     await field(page, 'Observações').fill('x');
     await phone.getByRole('button', { name: /^Diminuir .*BC547/ }).click();
     await phone.waitForTimeout(1000);
-    await btn(page, 'Salvar').click();
-    await dialog(page).getByText('foi alterado em outro aparelho').waitFor();
-    await btn(page, 'Fechar').click();
+    await btn(page, 'Salvar alterações').click();
+    await form(page).getByText('foi alterado em outro aparelho').waitFor();
+    await btn(page, 'Voltar').click();
+    await form(page).waitFor({ state: 'detached' });
+    assert.equal(await page.getByText('foi alterado em outro aparelho').count(), 0);
     await waitQuantity(page, 'BC547', 2);
   });
   await step('detalhes, histórico, limite próprio, exclusão e desfazer', async () => {
     await page.getByRole('link', { name: /^Detalhes de .*NE555P/ }).click();
     await page.getByText('ajuste, de').first().waitFor();
     assert.deepEqual((await page.locator('.diff').allTextContents()).sort(), ['+20', '+3', '+5']);
-    await btn(page, 'Editar').click();
-    await dialog(page).getByPlaceholder('5', { exact: true }).fill('30');
-    await btn(page, 'Salvar').click();
+    await page.getByRole('link', { name: 'Editar', exact: true }).click();
+    await form(page).getByPlaceholder('5', { exact: true }).fill('30');
+    await btn(page, 'Salvar alterações').click();
     await page.locator('.badge', { hasText: 'acabando' }).waitFor();
     if (SHOTS) await page.waitForTimeout(300);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/detalhes.png` });
@@ -306,12 +325,28 @@ async function inventory(browser) {
     await btn(page, 'Ver em cards').click();
     await expectRows(page, 12, 'cards');
   });
+  await step('nome na saudação, em todos os aparelhos, e avisos no sino', async () => {
+    await page.getByRole('link', { name: 'Configurações', exact: true }).click();
+    const name = page.getByLabel('Aparece na saudação e no topo, em todos os aparelhos');
+    await name.fill('Ana');
+    await name.press('Enter');
+    await page.getByRole('link', { name: 'Ana, abrir configurações' }).waitFor();
+    await phone.goto(s.local);
+    await phone.getByRole('heading', { name: 'Bem-vindo, Ana!' }).waitFor();
+    // Cinco peças no limite geral, o NE555P com limite próprio e a cópia completa que nunca foi baixada.
+    await btn(phone, '7 avisos').click();
+    const list = phone.getByRole('region', { name: 'Avisos' });
+    await list.getByText('Baixe uma cópia completa').waitFor();
+    await list.getByRole('link', { name: 'Ver todas (6)' }).click();
+    await expectRows(phone, 6, 'aviso de peças acabando');
+    assert.equal(await list.count(), 0);
+  });
   await step('sem rolagem lateral em 360, 768 e 1440 px, nos dois temas', async () => {
     for (const colorScheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
       for (const width of [360, 768, 1440]) {
         await page.setViewportSize({ width, height: 860 });
-        for (const url of ['/', '/estoque', '/dados', '/estoque#tabela', '/teoria', '/teoria/led', '/projetos', '/datasheets']) {
+        for (const url of ['/', '/estoque', '/estoque/novo', '/dados', '/estoque#tabela', '/teoria', '/teoria/led', '/projetos', '/datasheets']) {
           await page.evaluate((t) => localStorage.setItem('estoque-vista', t), url.endsWith('tabela') ? 'tabela' : 'cards');
           await page.goto('about:blank');
           await page.goto(s.local + url);
@@ -332,7 +367,7 @@ async function knowledge(browser) {
   const s = await start('teoria');
   const page = await open(browser, s.lan);
   page.setDefaultTimeout(20000);
-  await btn(page, 'Cadastrar em lote').click();
+  await openBatch(page);
   await batch(page, [...LIST, 'resistor 330 1/4W axial 7', 'resistor 0603 49,9k 1% 9']);
   const detail = async (p, name) => {
     await p.goto(s.lan + '/estoque');
@@ -460,7 +495,7 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 
 async function projects(browser) {
   const s = await start('projetos');
   const page = await open(browser, s.lan);
-  await btn(page, 'Cadastrar em lote').click();
+  await openBatch(page);
   await batch(page, LIST);
   const line = (text) => page.locator('.lines li', { hasText: text });
   const state = (text) => line(text).locator('.badge').textContent();
@@ -591,7 +626,7 @@ async function projects(browser) {
     assert.ok(sites.every((x) => x[1] && x[2].includes('noopener')));
     await send('outro nome.pdf', PDF);
     await page.getByText('já estava na biblioteca').waitFor();
-    await page.getByRole('link', { name: 'Datasheets', exact: true }).click();
+    await page.getByRole('link', { name: 'Documentação', exact: true }).click();
     await page.getByText('1 datasheet na biblioteca').waitFor();
     await page.getByLabel('Buscar datasheets').fill('circuito integrado ne555');
     await page.getByText('1 datasheet na biblioteca').waitFor();
@@ -604,7 +639,7 @@ async function projects(browser) {
     await page.getByRole('heading', { name: 'NE555 da TI' }).waitFor();
   });
   await step('a cópia completa leva projetos, montagens e PDFs para uma pasta nova', async () => {
-    await page.getByRole('link', { name: 'Dados', exact: true }).click();
+    await page.getByRole('link', { name: 'Configurações', exact: true }).click();
     const zip = await saved(page, () => btn(page, 'Baixar cópia completa').click());
     await page.getByText('Cópia completa baixada').waitFor();
     const other = await start('projetos-restaurados');

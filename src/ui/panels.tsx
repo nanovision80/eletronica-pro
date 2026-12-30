@@ -1,12 +1,9 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ProjectDetail } from '../domain/api';
-import type { ComponentType } from '../domain/catalog';
-import { describe, emptyDraft, identityKey, toDraft, type Component } from '../domain/component';
+import { describe, type Component } from '../domain/component';
 import type { Row } from '../domain/review';
-import { uid } from '../domain/text';
 import { toMarkdown } from '../io/markdown';
 import type { LineResult } from '../projects/match';
-import { ComponentForm } from './ComponentForm';
 import { DatasheetForm, type DatasheetDraft } from './DatasheetForm';
 import { copyText, Dialog, download, today } from './parts';
 import { BuildDialog, ChooseDialog, ImportProjects } from './projectDialogs';
@@ -14,8 +11,6 @@ import { Review } from './Review';
 import { useStock } from './store';
 
 type Panel =
-  | { kind: 'new'; type?: ComponentType }
-  | { kind: 'edit'; item: Component }
   | { kind: 'batch' }
   | { kind: 'markdown' }
   | { kind: 'import'; rows: Row[] }
@@ -73,11 +68,7 @@ export function PanelProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Panels>(
     () => ({
       notify,
-      open(next) {
-        if (next.kind !== 'edit') return setPanel(next);
-        // Cliques em + e − ainda não enviados mudariam a versão do item com o formulário aberto.
-        void stock.flush(next.item.id).then((saved) => setPanel({ kind: 'edit', item: saved ?? next.item }));
-      },
+      open: setPanel,
       isOpen: panel !== null,
       async remove(item) {
         const ok = await stock.remove(item.id);
@@ -89,7 +80,6 @@ export function PanelProvider({ children }: { children: ReactNode }) {
   );
 
   const { items } = stock;
-  const editing = panel?.kind === 'edit' ? panel.item : undefined;
   return (
     <PanelContext value={value}>
       {children}
@@ -98,27 +88,6 @@ export function PanelProvider({ children }: { children: ReactNode }) {
           <span>{toast.text}</span>
           {toast.undo && <button type="button" onClick={async () => { if (await toast.undo!()) setToast(null); }}>Desfazer</button>}
         </div>
-      )}
-      {panel?.kind === 'new' && (
-        <ComponentForm
-          title="Novo componente"
-          mode="novo"
-          initial={emptyDraft(panel.type)}
-          others={items}
-          onSubmit={(draft, action) => stock.commit([{ id: uid(), source: '', draft, include: true, ...(action ? { action } : {}) }], 'cadastro')}
-          onClose={close}
-        />
-      )}
-      {editing && (
-        <ComponentForm
-          title="Editar componente"
-          mode="editar"
-          initial={toDraft(editing)}
-          // Um item já mantido separado de propósito não volta a perguntar ao ser editado.
-          others={items.filter((c) => c.id !== editing.id && identityKey(c) !== identityKey(editing))}
-          onSubmit={(draft, action) => stock.edit(editing, draft, action)}
-          onClose={close}
-        />
       )}
       {panel?.kind === 'batch' && <Review title="Cadastrar em lote" stock={items} onSave={(rows) => stock.commit(rows, 'cadastro')} onClose={close} />}
       {panel?.kind === 'import' && (

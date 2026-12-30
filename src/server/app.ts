@@ -97,7 +97,9 @@ export function createApp({ stock, copies, projects, datasheets, images, searche
   });
 
   app.put('/api/settings', async (c) => {
-    stock.setLowLimit(integer((await body(c)).lowLimit));
+    const v = await body(c);
+    if (v.userName === undefined) stock.setLowLimit(integer(v.lowLimit));
+    else stock.setUserName(text(v.userName, 40).replace(/\s+/g, ' ').trim());
     return c.json({ ok: true });
   });
 

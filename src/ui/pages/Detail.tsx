@@ -2,17 +2,18 @@ import { useEffect, useState, type ComponentType as View } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { Datasheet, ProjectSummary } from '../../domain/api';
 import { typeDef } from '../../domain/catalog';
-import { describe, isLow, isWebUrl, listSpecs, type Component } from '../../domain/component';
+import { describe, headline, isWebUrl, listSpecs, type Component } from '../../domain/component';
 import { BRIEFS } from '../../domain/theory';
 import { SearchSites } from '../DatasheetForm';
 import { drawingFor } from '../drawings';
 import { formOf, hasModel, type Form } from '../form';
+import { Icon } from '../icons';
 import { Marking } from '../MarkingView';
 import { markingOf } from '../marks';
 import { Movements } from '../Movements';
 import { usePanels } from '../panels';
 import { Part } from '../Part';
-import { fileSize, formatDate, Quantity } from '../parts';
+import { fileSize, formatDate, PageHead, Quantity, StateBadge } from '../parts';
 import { useApi, useStock } from '../store';
 import { Formulas, rich } from '../theory/markup';
 
@@ -46,7 +47,7 @@ function Sheets({ item: c }: { item: Component }) {
   const own = data?.filter((d) => d.components.includes(c.id)) ?? [];
   return (
     <section className="card">
-      <h2>Datasheets</h2>
+      <h2><Icon name="book" />Datasheets</h2>
       {error && <p className="bad-text">{error}</p>}
       {own.length > 0 && (
         <ul className="list">
@@ -71,7 +72,7 @@ function UsedBy({ id }: { id: string }) {
   if (!projects.length) return null;
   return (
     <section className="card">
-      <h2>Projetos que usam esta peça</h2>
+      <h2><Icon name="folder" />Projetos que usam esta peça</h2>
       <ul className="list">
         {projects.map((p) => <li key={p.id}><Link to={`/projetos/${p.id}`}>{p.title}</Link><span className="muted">{p.ready ? 'pronto para montar' : p.status}</span></li>)}
       </ul>
@@ -90,7 +91,7 @@ export function Detail() {
       <div className="empty">
         <h1>Componente não encontrado</h1>
         <p>Ele pode ter sido excluído ou juntado a outro item igual.</p>
-        <Link className="button" to="/estoque">Ver o estoque</Link>
+        <Link className="button" to="/estoque">Ver os componentes</Link>
       </div>
     );
   }
@@ -109,20 +110,17 @@ export function Detail() {
   ];
   return (
     <>
-      <p className="crumb"><Link to="/estoque">Estoque</Link></p>
-      <div className="page-head">
-        <h1>{def.label} <span className="mono">{c.reference || main}</span></h1>
-        <div className="actions">
-          <button type="button" onClick={async () => { if (await panels.remove(c)) void navigate('/estoque'); }}>Excluir</button>
-          <button type="button" className="primary" onClick={() => panels.open({ kind: 'edit', item: c })}>Editar</button>
-        </div>
-      </div>
+      <p className="crumb"><Link to="/estoque">Componentes</Link></p>
+      <PageHead icon="chip" title={<>{def.label} {c.reference || main}</>} sub={headline(c).rest}>
+        <button type="button" onClick={async () => { if (await panels.remove(c)) void navigate('/estoque'); }}><Icon name="trash" />Excluir</button>
+        <Link className="button primary" to={`/estoque/${c.id}/editar`}><Icon name="pencil" />Editar</Link>
+      </PageHead>
       <div className="panels">
         <section className="card">
           <Picture item={c} />
           <div className="row">
             <Quantity item={c} /> <span>unidades</span>
-            {c.quantity === 0 ? <span className="badge bad">esgotado</span> : isLow(c, lowLimit) && <span className="badge warn">acabando</span>}
+            <StateBadge item={c} />
           </div>
           <dl>{rows.map(([k, v], i) => <div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
           {c.notes && <p className="note">{c.notes}</p>}
@@ -130,13 +128,13 @@ export function Detail() {
         <div className="stack loose">
           {(marking.bands || marking.lines.length > 0) && (
             <section className="card">
-              <h2>{marking.bands ? 'Código de cores' : 'Como reconhecer'}</h2>
+              <h2><Icon name="eye" />{marking.bands ? 'Código de cores' : 'Como reconhecer'}</h2>
               <Marking data={marking} />
             </section>
           )}
           {brief && (
             <section className="card">
-              <h2>Teoria</h2>
+              <h2><Icon name="cap" />Teoria</h2>
               <p>{rich(brief.summary)}</p>
               <Formulas items={[brief.formula]} />
               <Link className="button" to={`/teoria/${c.type}`}>Ver teoria e simulação</Link>
@@ -145,7 +143,7 @@ export function Detail() {
           <Sheets item={c} />
           <UsedBy id={c.id} />
           <section className="card">
-            <h2>Histórico</h2>
+            <h2><Icon name="clock" />Histórico</h2>
             <Movements component={c.id} limit={100} />
           </section>
         </div>

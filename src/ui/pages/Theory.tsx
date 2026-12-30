@@ -4,6 +4,7 @@ import { isType, TYPES, typeDef } from '../../domain/catalog';
 import { plural } from '../../domain/text';
 import { BRIEFS } from '../../domain/theory';
 import { TypePicture } from '../Part';
+import { PageHead } from '../parts';
 import { simulacoes, type Simulacao } from '../simulador';
 import { useStock } from '../store';
 import { ARTICLES } from '../theory/articles';
@@ -13,7 +14,7 @@ import { Formulas, rich } from '../theory/markup';
 function useTitle(title: string) {
   useEffect(() => {
     const before = document.title;
-    document.title = `${title} - Estoque de componentes`;
+    document.title = `${title} - EletrônicaPro`;
     return () => { document.title = before; };
   }, [title]);
 }
@@ -22,7 +23,7 @@ export function TheoryIndex() {
   useTitle('Teoria');
   return (
     <>
-      <div className="page-head"><h1>Teoria</h1></div>
+      <PageHead icon="cap" title="Teoria" sub="Como cada peça funciona, com simulações e calculadoras." />
       <section className="lessons" aria-label="Componentes">
         {TYPES.filter((t) => BRIEFS[t.id]).map((t) => (
           <Link key={t.id} className="lesson" to={`/teoria/${t.id}`}>
@@ -78,10 +79,9 @@ export function TheoryArticle() {
   return (
     <>
       <p className="crumb"><Link to="/teoria">Teoria</Link></p>
-      <div className="page-head">
-        <h1>{label}</h1>
+      <PageHead icon="cap" title={label}>
         {own > 0 && <Link className="button" to={`/estoque?tipo=${type}`}>{plural(own, 'item', 'itens')} no estoque</Link>}
-      </div>
+      </PageHead>
       <section className="card lead">
         <TypePicture type={type} />
         <div className="stack loose">

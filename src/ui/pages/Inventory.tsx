@@ -1,13 +1,14 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { FindResult } from '../../domain/api';
 import { isType, TYPES, typeDef, type ComponentType } from '../../domain/catalog';
-import { compareByValue, compareText, describe, isLow, isWebUrl, listSpecs, type Component } from '../../domain/component';
+import { compareByValue, compareText, describe, headline, isLow, isWebUrl, listSpecs, type Component } from '../../domain/component';
 import { plural } from '../../domain/text';
 import { compareByType, search } from '../../search/search';
+import { Icon } from '../icons';
 import { usePanels } from '../panels';
 import { Part } from '../Part';
-import { Quantity } from '../parts';
+import { PageHead, Quantity, StateBadge } from '../parts';
 import { Start } from '../Start';
 import { useApi, useStock } from '../store';
 
@@ -32,24 +33,21 @@ const EXAMPLES: [string, string][] = [
   ['resistor -smd', 'sem um termo'],
 ];
 
-function PartCard({ item: c, low, onEdit }: { item: Component; low: boolean; onEdit: () => void }) {
-  const def = typeDef(c.type);
-  const specs = listSpecs(c);
-  const title = def.primary === 'reference' ? c.reference : specs.find((s) => s.key === def.primary)?.text || c.reference;
-  const rest = [def.primary !== 'reference' && title !== c.reference ? c.reference : '', ...specs.filter((s) => s.text !== title).map((s) => s.text), c.package];
+function PartCard({ item: c, low }: { item: Component; low: boolean }) {
+  const { title, rest } = headline(c);
   const name = describe(c);
   return (
     <article className={`part ${c.quantity === 0 ? 'out' : low ? 'low' : ''}`}>
       <Link to={`/estoque/${c.id}`} aria-label={`Detalhes de ${name}`}>
         <Part item={c} />
-        <span className="kind">{def.label}</span>
-        <strong>{title || 'Sem referência'}</strong>
-        <span className="specs">{rest.filter(Boolean).join(', ')}</span>
+        <span className="kind">{typeDef(c.type).label}<StateBadge item={c} /></span>
+        <strong>{title}</strong>
+        <span className="specs">{rest}</span>
         {c.notes && <span className="notes" title={c.notes}>{c.notes}</span>}
       </Link>
       <div className="foot">
         <Quantity item={c} />
-        <button type="button" className="link" aria-label={`Editar ${name}`} onClick={onEdit}>Editar</button>
+        <Link className="tool" to={`/estoque/${c.id}/editar`} aria-label={`Editar ${name}`}><Icon name="pencil" /></Link>
       </div>
     </article>
   );
@@ -58,6 +56,7 @@ function PartCard({ item: c, low, onEdit }: { item: Component; low: boolean; onE
 export function Inventory() {
   const { items, lowLimit } = useStock();
   const panels = usePanels();
+  const navigate = useNavigate();
   // A busca e os filtros ficam no endereço: dá para voltar, recarregar e chegar aqui pelo painel.
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(params.get('q') ?? '');
@@ -127,11 +126,11 @@ export function Inventory() {
       if (e.key !== '/' && e.key !== 'n') return;
       e.preventDefault();
       if (e.key === '/') box.current?.focus();
-      else panels.open({ kind: 'new' });
+      else void navigate('/estoque/novo');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [panels]);
+  }, [panels, navigate]);
 
   const filtering = query.trim() !== '' || types.size > 0 || pkg !== '' || availability !== '';
   const clear = () => {
@@ -151,17 +150,14 @@ export function Inventory() {
 
   return (
     <>
-      <div className="page-head">
-        <h1>Estoque</h1>
-        <div className="actions">
-          <button type="button" onClick={toggleView}>{table ? 'Ver em cards' : 'Ver em tabela'}</button>
-          <button type="button" disabled={!items.length} onClick={() => panels.open({ kind: 'markdown' })}>Exportar Markdown</button>
-          <button type="button" onClick={() => panels.open({ kind: 'batch' })}>Cadastrar em lote</button>
-          <button type="button" className="primary" onClick={() => panels.open({ kind: 'new', ...(types.size === 1 ? { type: [...types][0]! } : {}) })}>Adicionar</button>
-        </div>
-      </div>
+      <PageHead icon="chip" title="Componentes" sub="Tudo o que você tem, com busca por valor, referência ou encapsulamento.">
+        <button type="button" onClick={toggleView}>{table ? 'Ver em cards' : 'Ver em tabela'}</button>
+        <button type="button" disabled={!items.length} onClick={() => panels.open({ kind: 'markdown' })}>Exportar Markdown</button>
+        <button type="button" onClick={() => panels.open({ kind: 'batch' })}>Cadastrar em lote</button>
+        <Link className="button primary" to={`/estoque/novo${types.size === 1 ? `?tipo=${[...types][0]}` : ''}`}><Icon name="plus" />Cadastrar</Link>
+      </PageHead>
       <div className="searchbar">
-        <input ref={box} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar: 4k7, NE555, capacitor 25v, qtd<5"
+        <input ref={box} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filtrar a lista: 4k7, NE555, capacitor 25v, qtd<5"
           aria-label="Buscar componentes" autoComplete="off" spellCheck={false} />
         <button type="button" aria-expanded={help} onClick={() => setHelp(!help)}>Como buscar</button>
       </div>
@@ -231,7 +227,7 @@ export function Inventory() {
             </div>
             {!table && (
               <div className="parts">
-                {shown.slice(0, limit).map((c) => <PartCard key={c.id} item={c} low={isLow(c, lowLimit)} onEdit={() => panels.open({ kind: 'edit', item: c })} />)}
+                {shown.slice(0, limit).map((c) => <PartCard key={c.id} item={c} low={isLow(c, lowLimit)} />)}
               </div>
             )}
             {table && shown.length > 0 && (
@@ -263,7 +259,7 @@ export function Inventory() {
                       <td className="c-acoes">
                         {isWebUrl(c.datasheetUrl) && <a href={c.datasheetUrl} target="_blank" rel="noopener noreferrer" aria-label={`Datasheet de ${describe(c)}`}>Datasheet</a>}
                         <Link to={`/estoque/${c.id}`} aria-label={`Detalhes de ${describe(c)}`}>Detalhes</Link>
-                        <button type="button" className="link" aria-label={`Editar ${describe(c)}`} onClick={() => panels.open({ kind: 'edit', item: c })}>Editar</button>
+                        <Link to={`/estoque/${c.id}/editar`} aria-label={`Editar ${describe(c)}`}>Editar</Link>
                       </td>
                     </tr>
                   ))}

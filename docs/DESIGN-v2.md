@@ -37,14 +37,17 @@ Verificado antes de escrever este documento, com Node 22: leitura de 5.000 linha
 | Endereço | Conteúdo |
 |---|---|
 | `/` | Painel inicial |
-| `/estoque` | Lista, busca, filtros, cadastro individual e em lote |
+| `/estoque` | Componentes: lista, busca, filtros e cadastro em lote |
+| `/estoque/novo` e `/estoque/:id/editar` | Cadastro e edição, em página, com o desenho da peça ao lado |
 | `/estoque/:id` | Detalhes: ilustração 3D, dados, teoria breve, datasheets, projetos que usam a peça, histórico |
 | `/projetos` e `/projetos/:id` | Lista; projeto com materiais, o que falta e botão de montar |
 | `/datasheets` | Biblioteca pesquisável, envio de PDF e busca externa |
 | `/teoria` e `/teoria/:tipo` | Artigos curtos por componente |
-| `/dados` | Backup, importação e exportação |
+| `/dados` | Configurações: nome, avisos, cópias, importação e exportação |
 
 ### Painel inicial
+
+O esboço abaixo é da versão 2.0. O visual atual está em "Visual (versão 2.4)", na seção 12.
 
 ```
 ┌ Estoque ─────────┬──────────────────────────────────────────────┐
@@ -167,7 +170,7 @@ Como a rede local usa `http://`, o navegador bloqueia alguns recursos em outros 
 
 ## 11. Migração da v1
 
-Em **Dados**, importe o JSON da v1. Ele passa pela mesma conferência, com identificadores e datas preservados. O `estoque.html` continua funcionando, mas os dois não se sincronizam: depois de migrar, use só a v2.
+Em **Configurações**, importe o JSON da v1. Ele passa pela mesma conferência, com identificadores e datas preservados. O `estoque.html` continua funcionando, mas os dois não se sincronizam: depois de migrar, use só a v2.
 
 ## 12. Decisões da aprovação
 
@@ -217,6 +220,8 @@ Entregas da opção A:
 - As tabelas de projetos e datasheets serão criadas na etapa 3, por migração automática do banco.
 
 ### Visual (versão 2.1)
+
+Substituído pelo da versão 2.4, no que for diferente.
 
 Escolhida a opção A, "Bancada" (`docs/visual/opcao-A-bancada.jpg`), com estas definições do usuário:
 
@@ -282,6 +287,32 @@ Arquivos:
 - O `.md` precisa estar em UTF-8. Outra codificação é recusada, porque a exportação não sairia idêntica.
 
 Endereços da busca externa, conferidos em 30/12/2026 com a referência NE555P: Octopart, Mouser e Google responderam. AllDatasheet e DigiKey recusam acesso automático (erro 403) e precisam ser conferidos em um navegador. A lista pode ser trocada em `buscas`, no `config.json`.
+
+### Visual (versão 2.4)
+
+O usuário definiu as imagens de `mocks/` como referência de layout. Elas substituem a opção "Bancada" e duas definições anteriores: agora os cards têm moldura fina, e cadastro e edição abrem em página inteira.
+
+Escolhas do usuário:
+
+| Tema | Decisão | O que se abre mão |
+|---|---|---|
+| Alcance | Só o layout, com os dados que já existem e sem mudar o banco | Foto, fabricante, modelo, descrição, tags, projeto por formulário e Relatórios ficam para outra etapa |
+| Menu | Início, Componentes, Projetos, Documentação, Teoria e Configurações | Um item a mais que nas imagens, e Relatórios fora |
+| Topo | Nome definido em Configurações e sino com avisos reais: peças acabando e cópia completa pendente. Sem login | O nome é o mesmo em todos os aparelhos, e a inicial fica no lugar da foto |
+| Painel | Blocos das imagens primeiro; os que já existiam vêm abaixo | Página mais longa |
+| Quarto número do painel | Peças acabando, no lugar de "Taxa de organização", que não tinha definição | Texto diferente da imagem |
+| Etiquetas | Novo (até 7 dias), Acabando e Esgotado, no lugar de Popular e Destaque | |
+| Card lateral | Leva à Teoria | |
+| Páginas e janelas | Cadastro e edição em página; lote, exportação, montagem e escolha de peças em janela | |
+
+Decorrências:
+
+- Os endereços não mudaram (`/estoque`, `/datasheets`, `/dados`), para não quebrar favoritos.
+- O card "Ver Relatórios" deu lugar a "Cadastrar em lote", e "Registrar Projeto" virou "Importar projeto".
+- No lugar da foto, o cadastro mostra o desenho da peça, refeito a cada campo preenchido.
+- Sair de um formulário preenchido, por link, botão voltar ou fechamento da aba, pergunta antes.
+- A placa do banner, os ícones e a marca foram desenhados em SVG para o programa. A fonte passou de Barlow para Inter.
+- As imagens só mostram o tema claro em computador. O tema escuro, o tablet (menu em trilho) e o celular (menu embaixo) foram derivados delas.
 
 ## 13. Critérios de aceite
 

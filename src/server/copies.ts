@@ -82,7 +82,7 @@ export class Copies {
     try {
       const file = path.join(dir, DB_NAME);
       await this.stock.db.copyTo(file);
-      const readme = 'Cópia completa do Estoque de componentes.\r\nPara restaurar, abra o programa, entre em Dados e escolha este arquivo ZIP.\r\n';
+      const readme = 'Cópia completa do Estoque de componentes.\r\nPara restaurar, abra o programa, entre em Configurações e escolha este arquivo ZIP.\r\n';
       const media = folders.flatMap((folder) => {
         const from = path.join(this.dataDir, folder);
         return fs.existsSync(from) ? fs.readdirSync(from).filter((n) => FOLDERS[folder].test(n)).map((n) => ({ name: `${folder}/${n}`, file: path.join(from, n) })) : [];

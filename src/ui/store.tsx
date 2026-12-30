@@ -109,6 +109,7 @@ function useStockState() {
     rev: data?.rev ?? 0,
     catalogId: data?.catalogId ?? '',
     lowLimit: data?.lowLimit ?? 0,
+    userName: data?.userName ?? '',
     offline,
     error,
     clearError: () => setError(''),
@@ -143,6 +144,7 @@ function useStockState() {
     },
     restore: (id: string) => run(() => send('POST', `/api/components/${id}/restore`)),
     setLowLimit: (lowLimit: number) => run(() => send('PUT', '/api/settings', { lowLimit })),
+    setUserName: (userName: string) => run(() => send('PUT', '/api/settings', { userName })),
   };
 }
 

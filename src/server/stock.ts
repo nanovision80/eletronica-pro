@@ -43,13 +43,14 @@ export class Stock {
   rev = () => Number(this.meta('rev') ?? 0);
   bump = () => this.setMeta('rev', String(this.rev() + 1));
   lowLimit = () => Number(this.meta('lowLimit') ?? DEFAULT_LOW_LIMIT);
+  userName = () => this.meta('userName') ?? '';
 
   items(): Component[] {
     return this.db.all('SELECT * FROM components WHERE deleted_at IS NULL ORDER BY created_at, rowid').map(toComponent);
   }
 
   snapshot(): StockResponse {
-    return { catalogId: this.meta('catalogId')!, rev: this.rev(), lowLimit: this.lowLimit(), items: this.items() };
+    return { catalogId: this.meta('catalogId')!, rev: this.rev(), lowLimit: this.lowLimit(), userName: this.userName(), items: this.items() };
   }
 
   movements(limit: number, componentId?: string): Movement[] {
@@ -192,8 +193,16 @@ export class Stock {
   }
 
   setLowLimit(value: number): void {
+    this.setSetting('lowLimit', String(value));
+  }
+
+  setUserName(value: string): void {
+    this.setSetting('userName', value);
+  }
+
+  private setSetting(key: string, value: string): void {
     this.db.transaction(() => {
-      this.setMeta('lowLimit', String(value));
+      this.setMeta(key, value);
       this.bump();
     });
   }

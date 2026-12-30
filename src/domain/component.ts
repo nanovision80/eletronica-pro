@@ -195,6 +195,15 @@ export function listSpecs(c: ComponentData): { key: string; label: string; text:
   });
 }
 
+/** Título curto do item, pelo dado que melhor o identifica, e o restante em uma linha. */
+export function headline(c: ComponentData): { title: string; rest: string } {
+  const { primary } = typeDef(c.type);
+  const specs = listSpecs(c);
+  const title = (primary === 'reference' ? c.reference : specs.find((s) => s.key === primary)?.text) || c.reference || specs[0]?.text || 'Sem referência';
+  const rest = [title === c.reference ? '' : c.reference, ...specs.filter((s) => s.text !== title).map((s) => s.text), c.package];
+  return { title, rest: rest.filter(Boolean).join(', ') };
+}
+
 export function describe(c: ComponentData): string {
   return [typeDef(c.type).label, c.reference, ...listSpecs(c).map((s) => s.text), c.package].filter(Boolean).join(' ');
 }

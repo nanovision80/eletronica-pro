@@ -4,8 +4,9 @@ import { describe } from '../../domain/component';
 import { normalize, plural } from '../../domain/text';
 import { send } from '../api';
 import { SearchSites } from '../DatasheetForm';
+import { Icon } from '../icons';
 import { usePanels } from '../panels';
-import { fileSize, formatDate } from '../parts';
+import { fileSize, formatDate, PageHead } from '../parts';
 import { useApi, useStock } from '../store';
 
 export function Datasheets() {
@@ -31,10 +32,9 @@ export function Datasheets() {
 
   return (
     <>
-      <div className="page-head">
-        <h1>Datasheets</h1>
-        <div className="actions"><button type="button" className="primary" onClick={send1}>Enviar PDF</button></div>
-      </div>
+      <PageHead icon="book" title="Documentação" sub="Sua biblioteca de datasheets em PDF, ligada às peças do estoque.">
+        <button type="button" className="primary" onClick={send1}><Icon name="upload" />Enviar PDF</button>
+      </PageHead>
       <div className="searchbar still">
         <input type="search" value={query} onChange={(e) => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })}
           placeholder="Buscar por referência, título ou componente" aria-label="Buscar datasheets" autoComplete="off" spellCheck={false} />
@@ -45,7 +45,7 @@ export function Datasheets() {
       <div className="sheets">
         {shown.map((d) => (
           <section key={d.id} className="card" aria-label={d.title}>
-            <h2>{d.missing ? d.title : <a href={`/api/datasheets/${d.id}/file`} target="_blank" rel="noopener">{d.title}</a>}</h2>
+            <h2><Icon name="file" />{d.missing ? d.title : <a href={`/api/datasheets/${d.id}/file`} target="_blank" rel="noopener">{d.title}</a>}</h2>
             {d.missing && <p className="warn-text">O PDF não está na pasta de dados. Envie o mesmo arquivo de novo para recuperá-lo.</p>}
             <p className="muted">{d.reference && <><span className="mono">{d.reference}</span>, </>}{fileSize(d.size)}, enviado em {formatDate(d.createdAt)}</p>
             {partsOf(d).length > 0

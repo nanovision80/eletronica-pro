@@ -1,6 +1,31 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { describe, type Component } from '../domain/component';
+import { describe, isLow, type Component } from '../domain/component';
+import { Icon, type IconName } from './icons';
 import { useStock } from './store';
+
+/** Topo de uma tela: ícone, título, explicação curta e botões. */
+export function PageHead({ icon, title, sub, children }: { icon: IconName; title: ReactNode; sub?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="page-head">
+      <span className="tile"><Icon name={icon} /></span>
+      <div className="titles"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
+      {children && <div className="actions">{children}</div>}
+    </div>
+  );
+}
+
+const WEEK = 7 * 864e5;
+
+/** Situação da peça no estoque. "Novo" vale por sete dias e só aparece quando não há aviso. */
+export function StateBadge({ item: c }: { item: Component }) {
+  const { lowLimit } = useStock();
+  if (c.quantity === 0) return <span className="badge bad">Esgotado</span>;
+  if (isLow(c, lowLimit)) return <span className="badge warn">Acabando</span>;
+  return Date.now() - Date.parse(c.createdAt) < WEEK ? <span className="badge good">Novo</span> : null;
+}
+
+const STATUS_TONE: Record<string, string> = { 'concluído': 'good', 'em andamento': 'info' };
+export const StatusBadge = ({ status }: { status: string }) => (status ? <span className={`badge ${STATUS_TONE[status] ?? ''}`}>{status}</span> : null);
 
 export function Dialog({ title, onClose, children, className = '' }: {
   title: string;
@@ -35,8 +60,10 @@ export function Dialog({ title, onClose, children, className = '' }: {
 }
 
 /** Botão que abre a escolha de arquivos do aparelho. */
-export function FileButton({ label, accept, onFiles, disabled, multiple, className }: {
+export function FileButton({ label, children, accept, onFiles, disabled, multiple, className }: {
   label: string;
+  /** Conteúdo do botão, quando for mais que o rótulo. */
+  children?: ReactNode;
   accept: string;
   onFiles: (files: File[]) => void;
   disabled?: boolean;
@@ -48,7 +75,7 @@ export function FileButton({ label, accept, onFiles, disabled, multiple, classNa
     <>
       <input ref={input} type="file" hidden accept={accept} multiple={multiple} aria-label={label}
         onChange={(e) => { const files = [...(e.target.files ?? [])]; if (files.length) onFiles(files); e.target.value = ''; }} />
-      <button type="button" className={className} disabled={disabled} onClick={() => input.current?.click()}>{label}</button>
+      <button type="button" className={className} disabled={disabled} onClick={() => input.current?.click()}>{children ?? label}</button>
     </>
   );
 }
@@ -120,6 +147,11 @@ export function Quantity({ item }: { item: Component }) {
 export const today = () => {
   const d = new Date();
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+};
+
+export const formatDay = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? 'data desconhecida' : d.toLocaleDateString('pt-BR');
 };
 
 export const formatDate = (iso: string) => {

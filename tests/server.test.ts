@@ -191,6 +191,18 @@ suite('cópias', () => {
     expect(names[0]).toBe('estoque-2027-01-07.db');
   });
 
+  test('o nome mostrado na saudação vale para todos os aparelhos e pode ser apagado', async () => {
+    expect((await s.all()).userName).toBe('');
+    const before = (await s.all()).rev;
+    expect((await s.call('PUT', '/api/settings', { userName: '  Ana   Maria ' })).status).toBe(200);
+    expect(await s.all()).toMatchObject({ userName: 'Ana Maria', lowLimit: 5, rev: before + 1 });
+    expect((await s.call('PUT', '/api/settings', { userName: 'x'.repeat(41) })).status).toBe(400);
+    expect((await s.call('PUT', '/api/settings', { userName: 7 })).status).toBe(400);
+    expect((await s.all()).userName).toBe('Ana Maria');
+    await s.call('PUT', '/api/settings', { userName: '' });
+    expect(await s.all()).toMatchObject({ userName: '', lowLimit: 5 });
+  });
+
   test('cópia completa restaura em uma pasta nova', async () => {
     await s.add('resistor 4k7 50', 'CI NE555 3');
     await s.call('PUT', '/api/settings', { lowLimit: 8 });

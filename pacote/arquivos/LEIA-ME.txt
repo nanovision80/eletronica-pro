@@ -21,7 +21,7 @@ Windows: dois cliques em iniciar.cmd. Se o firewall perguntar, permita em
 
 Linux ou Raspberry: no terminal, nesta pasta: ./iniciar.sh
 
-O endereço para abrir no celular aparece na janela e na tela Dados.
+O endereço para abrir no celular aparece na janela e na tela Configurações.
 
 
 3. INICIAR JUNTO COM O COMPUTADOR (opcional)
@@ -35,7 +35,7 @@ Para desfazer: ./iniciar-com-o-linux.sh remover
 4. TRAZER O ESTOQUE DA VERSÃO 1
 
 Na versão 1: Backup > Baixar JSON.
-Aqui: Dados > Importar componentes > escolha o arquivo.
+Aqui: Configurações > Importar componentes > escolha o arquivo.
 
 
 5. PROJETOS E DATASHEETS
